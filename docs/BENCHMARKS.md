@@ -56,7 +56,7 @@ The normal source case also selects `tests/math.test.ts` with `vitest related`. 
 
 ## Scale and memory
 
-Run `node benchmarks/scale.mjs <trusted-baseline-cli> <trusted-candidate-cli> <new-output.json>` with absolute paths. The harness alternates builds after a warmup, measures 30 runs each for clean, docs and source changes at 100, 1,000 and 5,000 JS files, and records raw wall time and CLI peak RSS in KiB. RSS excludes Git children. The synthetic harness does not enable the optional compiler. Keep host load, runtime and Git configuration comparable.
+Run `node benchmarks/scale.mjs <trusted-baseline-cli> <trusted-candidate-cli> <new-output.json>` with absolute paths. The harness alternates builds after a warmup, measures 30 runs each for clean, docs and source changes at 100, 1,000 and 5,000 JS files, and records raw wall time and CLI peak RSS in KiB. RSS excludes Git children. Append `--preview` for the separate source-only comparison with TypeScript 5.8.3 installed next to both trusted CLI builds. Add `--largest` to isolate the 5,000-file case. The large preview must report inconclusive consumer hints and retain the same primary test. See the [candidate measurements](VALIDATION-2026-12-18.md#performance). Keep host load, runtime and Git configuration comparable.
 
 ## Follow-up research and limitations
 

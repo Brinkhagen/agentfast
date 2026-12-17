@@ -17,7 +17,7 @@ No account, API key, positive review, star or survey is required.
 
 ## Independent evidence for the 1.0 review
 
-Use the [beta form](https://github.com/Brinkhagen/agentfast/issues/new?template=beta-feedback.yml) or link a sanitized report in [#12](https://github.com/Brinkhagen/agentfast/issues/12). Establish a passing baseline first. For each of three independent edits (ordinary, sensitive, structural or uncertain), record expected tests before reading the plan, then save the reason, candidates, native runner selection, full-suite outcome and any missed failures. Revert each edit before the next. Include versions and a public commit SHA or local anonymous identifier. Mark ambiguous cases inconclusive. The maintainer must reproduce discrepancies in a synthetic fixture before closing them.
+Use the [beta form](https://github.com/Brinkhagen/agentfast/issues/new?template=beta-feedback.yml) or link a sanitized report in [#12](https://github.com/Brinkhagen/agentfast/issues/12). For release evidence use the exact reviewed candidate, recording its commit and archive digest. A report on the current public version can identify a bug but cannot validate changes on a newer branch. Establish a passing baseline first. For each of three independent edits (ordinary, sensitive, structural or uncertain), record expected tests before reading the plan, then save the reason, candidates, native runner selection, full-suite outcome and any missed failures. Revert each edit before the next. Include versions and a public commit SHA or local anonymous identifier. Mark ambiguous cases inconclusive. The maintainer must reproduce discrepancies in a synthetic fixture before closing them.
 
 ## Helpful feedback
 
