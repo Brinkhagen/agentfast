@@ -52,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/source"
-          git archive "$SHA" bin src schema package.json README.md LICENSE | tar -xf - -C "$RUNNER_TEMP/source"
+          git -c core.autocrlf=false archive "$SHA" bin src schema package.json README.md LICENSE | tar -xf - -C "$RUNNER_TEMP/source"
           cd "$RUNNER_TEMP/source"
           npm pack --ignore-scripts --offline
           cmp "brinkhagen-agentfast-$VERSION.tgz" "$RUNNER_TEMP/brinkhagen-agentfast-$VERSION.tgz"
