@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
-import { analyzeSymbolChanges } from '../src/symbols.js';
+import { loadParser, analyzeSymbolChanges } from '../src/symbols.js';
 import { selectPlan } from '../src/analyze.js';
 import { listChanges } from '../src/git.js';
 
@@ -108,4 +108,23 @@ test('CLI JSON symbol preview never changes the selection recommendation',t=>{
  assert.deepEqual(enhanced.affectedTests,standard.affectedTests);
  assert.ok(['preview','unavailable'].includes(enhanced.symbolImpact.status));
  if(typescript) assert.equal(enhanced.symbolImpact.status,'preview');
+});
+
+test('S1 compiler lookup never loads from the target or tool checkout under analysis', t => {
+  const root = fixture(t, baseline);
+  put(root, 'node_modules/typescript/package.json', '{"name":"typescript"}');
+  const loads = [];
+  const capture = path => loads.push(path);
+  loadParser(root, capture);
+  assert.deepEqual(loads, typescript ? [resolve('node_modules/typescript/lib/typescript.js')] : []);
+  assert.equal(loadParser(resolve('.'), capture), null);
+  assert.equal(loads.length, typescript ? 1 : 0);
+});
+
+test('oversized base blob is not fed to the compiler', {skip:!typescript}, t => {
+  const root = fixture(t, {'src/core.ts':' '.repeat(512 * 1024 + 1)});
+  put(root, 'src/core.ts', 'export const x=1;');
+  const result = analyzeSymbolChanges(root, 'HEAD', listChanges(root), {typescript});
+  assert.equal(result.status, 'partial');
+  assert.match(result.diagnostics[0].reason, /base revision/);
 });

@@ -35,11 +35,13 @@ The GitHub Actions workflow **Reproducible CLI benchmark** runs on applicable pu
 
 The repo also contains `benchmarks/vitest-selection.mjs`, exercised by the **Compare AgentFast and Vitest selections** workflow. It installs **Vitest 5.1.0** into a temporary, isolated TypeScript Git fixture, runs the real AgentFast CLI and Vitest `--changed HEAD` against the exact same edits, and saves full JSON results as a GitHub Actions artifact. For the ordinary TypeScript case it also checks `vitest related src/math.ts`.
 
-Reproduce in a trusted checkout with Node.js 22+, Git and npm registry access:
+Reproduce in a trusted checkout with Node.js 24, Git and npm registry access:
 
 ```bash
-node benchmarks/vitest-selection.mjs --output vitest-selection-local.json
+npm run compare:vitest -- --output vitest-selection-local.json
 ```
+
+The development branch copies a private, locked toolchain into the fixture, installs it with scripts disabled and validates JSON with Ajv. A second fixture requires a passing full baseline, one passing quick test and precisely one failing multiline consumer in both the changed and complete runs. AgentFast must select both consumers. The runner intentionally observes exit 1 for those two runs.
 
 Results verified in the GitHub Actions comparison workflow on November 8, 2026:
 
@@ -51,6 +53,10 @@ Results verified in the GitHub Actions comparison workflow on November 8, 2026:
 | `package.json` configuration edit | Full verification | Both fixture test files |
 
 The normal source case also selects `tests/math.test.ts` with `vitest related`. These observations illustrate **policy differences**, not superior recall or runtime. AgentFast's "full" decision is a *safety recommendation*; Vitest runs real tests. No comparison on proprietary or production-scale repositories has yet been conducted.
+
+## Scale and memory
+
+Run `node benchmarks/scale.mjs <trusted-baseline-cli> <trusted-candidate-cli> <new-output.json>` with absolute paths. The harness alternates builds after a warmup, measures 30 runs each for clean, docs and source changes at 100, 1,000 and 5,000 JS files, and records raw wall time and CLI peak RSS in KiB. RSS excludes Git children. The synthetic harness does not enable the optional compiler. Keep host load, runtime and Git configuration comparable.
 
 ## Follow-up research and limitations
 

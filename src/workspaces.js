@@ -3,7 +3,7 @@ import { join, posix } from 'node:path';
 
 const MAX_MANIFEST_BYTES = 256 * 1024;
 const MAX_WORKSPACE_BYTES = 128 * 1024;
-const RESOLVABLE_EXTENSIONS = ['', '.ts', '.tsx', '.js', '.jsx', '.mts', '.cts', '.mjs', '.cjs', '.json', '.astro'];
+import { targets } from './resolution.js';
 
 function safePath(raw) {
   if (typeof raw !== 'string' || !raw || raw.includes('\\') || raw.includes('\0') || raw.startsWith('/') || /^[a-z]:/i.test(raw)) return null;
@@ -12,11 +12,13 @@ function safePath(raw) {
   return path;
 }
 
-function readManifest(root, relative) {
+export function readManifest(root, relative) {
   const full = join(root, relative);
   const stat = lstatSync(full);
   if (!stat.isFile() || stat.size > MAX_MANIFEST_BYTES) throw new Error('manifest is not a regular file or exceeds limit');
-  const value = JSON.parse(readFileSync(full, 'utf8'));
+  let value;
+  try { value = JSON.parse(readFileSync(full, 'utf8')); }
+  catch { throw new Error('invalid or unreadable manifest'); }
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('manifest must be an object');
   return value;
 }
@@ -79,10 +81,6 @@ function matchesPattern(dir, pattern) {
   return dir === pattern.parent;
 }
 
-function candidatePaths(entry) {
-  return RESOLVABLE_EXTENSIONS.flatMap(ext => ext ? [entry + ext, posix.join(entry, 'index' + ext)] : [entry]);
-}
-
 function entryForSubpath(manifest, subpath) {
   if (manifest.exports != null) {
     const value = manifest.exports;
@@ -141,11 +139,9 @@ export function loadWorkspaces(root, files) {
   return {
     diagnostics,
     resolve(spec) {
-      const match = [...known.entries()]
-        .filter(([name]) => spec === name || spec.startsWith(name + '/'))
-        .sort((a, b) => b[0].length - a[0].length)[0];
-      if (!match) return { kind: 'external' };
-      const [name, pkg] = match;
+      const name = spec.split('/', spec.startsWith('@') ? 2 : 1).join('/');
+      const pkg = known.get(name);
+      if (!pkg) return { kind: 'external' };
       const suffix = spec === name ? '' : spec.slice(name.length + 1);
       const entry = entryForSubpath(pkg.manifest, suffix);
       if (typeof entry !== 'string' || !entry.startsWith('./')) return { kind: 'unknown', reason: 'workspace import has no supported source export: ' + spec };
@@ -153,7 +149,7 @@ export function loadWorkspaces(root, files) {
       if (!safe) return { kind: 'unknown', reason: 'workspace export escapes package: ' + spec };
       const path = posix.normalize(posix.join(pkg.dir, safe));
       if (path !== pkg.dir && !path.startsWith(pkg.dir + '/')) return { kind: 'unknown', reason: 'workspace export escapes package: ' + spec };
-      const found = [...new Set(candidatePaths(path).filter(file => fileSet.has(file)))];
+      const found = targets(path, fileSet);
       if (found.length === 1) return { kind: 'resolved', path: found[0] };
       return { kind: 'unknown', reason: (found.length ? 'ambiguous' : 'missing') + ' workspace source target: ' + spec };
     }

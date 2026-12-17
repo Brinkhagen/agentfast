@@ -1,20 +1,20 @@
 # AgentFast — public launch kit
 
-**Version:** v0.2.0 public beta · **Maintainer:** [BRINKHAGEN](https://github.com/Brinkhagen) · **License:** MIT
+**Version:** v0.7.0 public beta · **Maintainer:** [BRINKHAGEN](https://github.com/Brinkhagen) · **License:** MIT
 
 This is the official, ready-to-use communications kit for an **existing, working beta**, not a claim of widespread adoption or measurable speedups.
 
 - **Code and docs:** https://github.com/Brinkhagen/agentfast
-- **Versioned release:** https://github.com/Brinkhagen/agentfast/releases/tag/v0.2.0
+- **Versioned release:** https://github.com/Brinkhagen/agentfast/releases/tag/v0.7.0
 - **Issue tracker:** https://github.com/Brinkhagen/agentfast/issues
 - **CI:** https://github.com/Brinkhagen/agentfast/actions/workflows/ci.yml
-- **Visuals:** [Hero SVG](assets/agentfast-hero.svg) · [Wordmark SVG](assets/agentfast-wordmark.svg) · [Targeted advice](assets/cli-targeted.svg) · [Full-suite advice](assets/cli-full.svg)
+- **Visuals:** [Cover artwork](assets/agentfast-cover.jpg) · [Wordmark SVG](assets/agentfast-wordmark.svg) · [Targeted advice](assets/cli-targeted.png) · [Full-suite advice](assets/cli-full.png)
 
-> **Accuracy note:** AgentFast recommends test scope. It does **not** automatically run suites, independently prove coverage or guarantee reduced cost/time. Complete protected CI stays mandatory. Node.js 20+ and Git are required. There is no published npm registry package as of this kit; the GitHub release contains an installable `.tgz`.
+> **Accuracy note:** AgentFast recommends test scope. It does **not** automatically run suites, independently prove coverage or guarantee reduced cost/time. Complete protected CI stays mandatory. Node.js 20+ and Git are required. Public npm registry publication is not confirmed; the GitHub release contains an installable `.tgz`.
 
 ## Live outreach assets (November 2026)
 
-- [Official v0.2.0 release](https://github.com/Brinkhagen/agentfast/releases/tag/v0.2.0) — available for anyone to install.
+- [Official v0.7.0 release](https://github.com/Brinkhagen/agentfast/releases/tag/v0.7.0) — available for anyone to install.
 - [10-minute beta guide](BETA-TESTING.md) and [feedback template](https://github.com/Brinkhagen/agentfast/issues/new?template=beta-feedback.yml) — real tester onboarding.
 - [Published technical article source](articles/which-tests-after-ai-code.html) and [GitHub Pages article URL](https://brinkhagen.github.io/agentfast/articles/which-tests-after-ai-code.html).
 - [Full DEV Community article draft](launch/dev-community-article.md) and [RSS feed](feed.xml) for optional DEV cross-post import. The DEV post is not published without an authorized DEV account.
@@ -69,7 +69,7 @@ Topics and About metadata must be applied through repository settings by someone
 
 > I use AI coding tools and got tired of a recurring tradeoff: run everything after every small edit, or trust a quick targeted test run too much.
 >
-> I've released **AgentFast v0.2.0**, an MIT-licensed, zero-runtime-dependency Node.js CLI. It analyzes Git changes and local JS/TS imports, recommends related tests for simple changes, and **defaults to full testing** for things like auth, payment code, Prisma migrations, CI config or incomplete dependency analysis.
+> I've released **AgentFast v0.7.0**, an MIT-licensed, zero-runtime-dependency Node.js CLI. It analyzes Git changes and local JS/TS imports, recommends related tests for simple changes, and **defaults to full testing** for things like auth, payment code, Prisma migrations, CI config or incomplete dependency analysis.
 >
 > No API key, no telemetry, and no automatic skipping of your existing CI. The JSON output is meant to be easy to use alongside Codex/Claude workflows.
 >
@@ -108,7 +108,7 @@ This is a small public beta, not a benchmark victory. I'm looking for practical 
 
 AI coding agents can help write changes quickly. Deciding **how to verify** those changes still needs human judgment.
 
-We've open-sourced **AgentFast v0.2.0**, a local CLI that inspects Git changes and offers explainable, conservative test-planning advice. It suggests focused feedback for ordinary changes and broad testing for risky or uncertain ones.
+We've open-sourced **AgentFast v0.7.0**, a local CLI that inspects Git changes and offers explainable, conservative test-planning advice. It suggests focused feedback for ordinary changes and broad testing for risky or uncertain ones.
 
 MIT-licensed · Node.js 20+ · no API key · zero runtime dependencies.
 
@@ -119,7 +119,7 @@ https://github.com/Brinkhagen/agentfast
 
 ### Short-form post
 
-Shipped AgentFast v0.2.0 ⚡
+Shipped AgentFast v0.7.0 ⚡
 
 A free, local CLI for conservative test planning after Codex/Claude-assisted code changes.
 
@@ -132,7 +132,7 @@ Repo: https://github.com/Brinkhagen/agentfast
 ## 45-second demo plan
 
 1. Show `node examples/demo.mjs` and its two contrasting outcomes.
-2. Display [targeted](assets/cli-targeted.svg) versus [full-suite](assets/cli-full.svg) visuals.
+2. Display [targeted](assets/cli-targeted.png) versus [full-suite](assets/cli-full.png) visuals.
 3. Show `agentfast check --json` and point to the reason code.
 4. State clearly: “This is advice for local feedback. Required CI still runs in full.”
 5. End with the repository link and invitation to report missed cases.

@@ -1,12 +1,12 @@
 {
   "name": "@brinkhagen/agentfast",
   "version": "0.7.0",
-  "description": "Conservative, explainable test planning for AI-assisted code changes.",
+  "description": "Risk-aware Git diff test impact analysis and explainable test recommendations for JavaScript, TypeScript, Codex, Claude Code and CI.",
   "type": "module",
   "private": false,
   "license": "MIT",
   "author": "BRINKHAGEN UG (haftungsbeschränkt)",
-  "homepage": "https://github.com/Brinkhagen/agentfast#readme",
+  "homepage": "https://brinkhagen.github.io/agentfast/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Brinkhagen/agentfast.git"
@@ -22,19 +22,21 @@
   },
   "scripts": {
     "test": "node --test",
-    "check": "node --check bin/agentfast.js && node --check src/cli.js && node --check src/git.js && node --check src/analyze.js && node --check src/report.js && node --check src/aliases.js && node --check src/workspaces.js && node --check src/astro.js && node --check examples/demo-workspaces.mjs && node --check benchmarks/cli-microbenchmark.mjs && node --check src/symbols.js && node --check src/symbol-consumers.js && node --check examples/demo-pnpm.mjs",
+    "check": "node scripts/check.mjs",
     "verify": "npm run check && npm test && npm run demo:workspaces && npm run demo:pnpm",
     "demo": "node bin/agentfast.js check --base HEAD",
     "pack:dry": "npm pack --dry-run",
     "demo:workspaces": "node examples/demo-workspaces.mjs",
     "bench:repro": "node benchmarks/cli-microbenchmark.mjs",
-    "demo:pnpm": "node examples/demo-pnpm.mjs"
+    "demo:pnpm": "node examples/demo-pnpm.mjs",
+    "compare:vitest": "node benchmarks/vitest-selection.mjs"
   },
   "files": [
     "bin",
     "src",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "schema/check-v1.json"
   ],
   "publishConfig": {
     "access": "public"
@@ -49,6 +51,16 @@
     "jest",
     "developer-tools",
     "change-impact",
-    "ci"
+    "ci",
+    "test-impact-analysis",
+    "test-impact",
+    "coding-agents",
+    "git",
+    "typescript",
+    "javascript",
+    "astro",
+    "pnpm",
+    "github-actions",
+    "local-first"
   ]
 }

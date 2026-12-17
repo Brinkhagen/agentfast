@@ -5,6 +5,7 @@
  * Requires npm registry access for a one-time pinned Vitest installation.
  * Does not compare speed; Vitest executes tests, AgentFast does not.
  */
+import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
@@ -24,11 +25,11 @@ function put(path, body) {
   mkdirSync(dirname(absolute), { recursive: true });
   writeFileSync(absolute, body, 'utf8');
 }
-function call(program, args, { cwd = root, timeout = 120000 } = {}) {
+function call(program, args, { cwd = root, timeout = 120000, expectedExit = 0 } = {}) {
   const begin = process.hrtime.bigint();
   const r = spawnSync(program, args, { cwd, encoding: 'utf8', windowsHide: true, shell: false, timeout, maxBuffer: 8 * 1024 * 1024 });
   const elapsedMs = Number(process.hrtime.bigint() - begin) / 1e6;
-  if (r.error || r.status !== 0) throw new Error([program, ...args].join(' ') + '\n' + (r.error?.message || r.stderr || r.stdout || 'exit=' + r.status));
+  if (r.error || r.status !== expectedExit) throw new Error([program, ...args].join(' ') + '\n' + (r.error?.message || r.stderr || r.stdout || 'exit=' + r.status));
   return { text: r.stdout, elapsedMs: Number(elapsedMs.toFixed(2)) };
 }
 function filesFromVitest(data) {
@@ -37,14 +38,33 @@ function filesFromVitest(data) {
 }
 
 try {
-  put('package.json', JSON.stringify({ name: 'agentfast-vitest-comparison', version: '1.0.0', private: true, type: 'module', devDependencies: { vitest: '5.1.0' } }, null, 2));
+  for (const name of ['package.json','package-lock.json']) {
+    put(name, readFileSync(join(repo,'benchmarks/toolchain',name)));
+  }
   put('.gitignore', 'node_modules/\n.vitest/\n');
   put('src/math.ts', 'export const add = (a: number, b: number) => a + b;\n');
   put('src/auth/session.ts', 'export const active = () => true;\n');
   put('tests/math.test.ts', "import { test, expect } from 'vitest';\nimport { add } from '../src/math.ts';\ntest('math', () => expect(add(1, 2)).toBe(3));\n");
   put('tests/session.test.ts', "import { test, expect } from 'vitest';\nimport { active } from '../src/auth/session.ts';\ntest('session', () => expect(active()).toBe(true));\n");
   // First install Vitest so its lockfile is part of the unchanged Git baseline.
-  call('npm', ['install', '--no-audit', '--no-fund'], { timeout: 180000 });
+  const npm = process.env.npm_execpath;
+  const npmArgs = ['ci','--ignore-scripts','--no-audit','--no-fund'];
+  if (npm || process.platform === 'win32') {
+    const cli = npm || join(dirname(process.execPath),'node_modules/npm/bin/npm-cli.js');
+    call(process.execPath, [cli,...npmArgs], { timeout:180000 });
+  } else {
+    call('npm', npmArgs, {timeout:180000});
+  }
+  const Ajv = createRequire(join(root,'package.json'))('ajv');
+  const validate = new Ajv().compile(JSON.parse(readFileSync(join(repo,'schema/check-v1.json'),'utf8')));
+  function checkReport(data) {
+    assert.ok(validate(data), JSON.stringify(validate.errors));
+    return data;
+  }
+  const legacy = JSON.parse(readFileSync(join(repo,'schema/example-v1.json'),'utf8'));
+  checkReport(legacy);
+  assert.equal(validate({...legacy,schemaVersion:2}),false);
+  assert.equal(validate({...legacy,decision:{mode:'none'}}),false);
   const version = JSON.parse(readFileSync(join(root, 'node_modules/vitest/package.json'), 'utf8')).version;
   assert.equal(version, '5.1.0');
   call('git', ['init', '-q']);
@@ -53,6 +73,10 @@ try {
   call('git', ['add', '.']);
   call('git', ['commit', '-qm', 'baseline']);
 
+  for (const args of [['--json'],['--format','json','--symbol-impact']]) {
+    const plan = checkReport(JSON.parse(call(process.execPath,[agentfast,'check',...args]).text));
+    assert.equal(plan.decision.mode,'none');
+  }
   const cases = [
     {
       id: 'ordinary-typescript',
@@ -91,7 +115,8 @@ try {
     call('git', ['clean', '-fd']);
     for (const [path, body] of Object.entries(c.modifications)) put(path, body);
     const a = call(process.execPath, [agentfast, 'check', '--root', root, '--base', 'HEAD', '--format', 'json']);
-    const advisory = JSON.parse(a.text);
+    const advisory = checkReport(JSON.parse(a.text));
+    if (advisory.decision.mode === 'full') call(process.execPath,[agentfast,'check','--fail-on-full'],{expectedExit:2});
     assert.equal(advisory.decision.mode, c.agentfastMode, c.id + ': unexpected AgentFast recommendation');
     const report = join(dirname(root), 'agentfast-vitest-' + process.pid + '-' + c.id + '.json');
     try {
@@ -114,7 +139,44 @@ try {
       rmSync(report, { force: true });
     }
   }
+  // A green quick test can conceal a failing second consumer. Check the full
+  // suite first, then assert the precise failing file, not just a nonzero exit.
+  call('git', ['reset','--hard','HEAD']);
+  put('src/x.js','export const x=1;\n');
+  put('a.test.js',"import { test, expect } from 'vitest';\nimport {x} from './src/x.js';\ntest('positive',()=>expect(x).toBeGreaterThan(0));\n");
+  put('b.test.js',"import { test, expect } from 'vitest';\nimport {\n x\n} from './src/x.js';\ntest('one',()=>expect(x).toBe(1));\n");
+  call('git',['add','.']);
+  call('git',['commit','-qm','two consumers']);
+  const oracleReport = join(root,'node_modules','oracle.json');
+  function execute(args, expectedExit) {
+    rmSync(oracleReport,{force:true});
+    call(process.execPath,[join(root,'node_modules/vitest/vitest.mjs'),'run',...args,
+      '--reporter=json','--outputFile',oracleReport], { expectedExit });
+    const data = JSON.parse(readFileSync(oracleReport,'utf8'));
+    const failures = filesFromVitest({testResults:data.testResults.filter(x=>x.status==='failed')});
+    assert.deepEqual(failures, expectedExit ? ['b.test.js'] : []);
+    return filesFromVitest(data);
+  }
+  const baseline = execute([],0);
+  call(process.execPath,[agentfast,'check','--base','missing-fixture-ref'], {expectedExit:1});
+  assert.ok(baseline.includes('a.test.js') && baseline.includes('b.test.js'));
+  put('src/x.js','export const x=2;\n');
+  const plan = checkReport(JSON.parse(call(process.execPath,[agentfast,'check','--json']).text));
+  assert.equal(plan.decision.mode,'targeted');
+  assert.deepEqual(plan.affectedTests,['a.test.js','b.test.js']);
+  const enhanced = checkReport(JSON.parse(call(process.execPath,[agentfast,'check','--format','json','--symbol-impact']).text));
+  assert.deepEqual(enhanced.decision,plan.decision);
+  assert.deepEqual(enhanced.affectedTests,plan.affectedTests);
+  const quick = execute(['a.test.js'],0);
+  const changed = execute(['--changed','HEAD'],1);
+  const complete = execute([],1);
+  assert.deepEqual(quick,['a.test.js']);
+  assert.deepEqual(changed,plan.affectedTests);
+  assert.deepEqual(complete,baseline);
+  const oracle = {baseline,quick,changed,complete,recommended:plan.affectedTests,failed:['b.test.js']};
+  console.log('Multiline consumer regression verified. Both changed and full runs caught b.test.js.');
   const summary = {
+    oracle,
     methodology: 'same minimal TypeScript Git fixture, baseline HEAD, uncommitted changes, npm vitest 5.1.0',
     note: 'No speedup claim. AgentFast CLI time does not include running tests. Vitest wall time includes test execution. Full CI always mandatory.',
     node: process.version,

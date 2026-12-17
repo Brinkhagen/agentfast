@@ -2,6 +2,8 @@
 
 AgentFast is a public experimental beta focused on explainable, risk-aware test planning, not replacing required tests.
 
+See the [delivery plan](#delivery-plan), [engineering review in German](ENGINEERING-AUDIT-2026-12-17.md) and [reproduction notes](AUDIT-EVIDENCE-2026-12-17.md) for the 17 December 2026 assessment.
+
 ## Shipped: v0.1.0 — November 4, 2026
 
 - Git-aware diff analysis, including untracked and structural changes
@@ -58,23 +60,74 @@ AgentFast is a public experimental beta focused on explainable, risk-aware test 
 
 ## Road to v1.0.0 — planned, not shipped
 
-Future dates are public **engineering targets**, not claims that the code already exists. The [release calendar and complete quality gates](RELEASE.md) determine when each milestone is eligible.
+Dates are public **engineering targets**, not claims that the code already exists. The [release calendar and complete quality gates](RELEASE.md) determine when each milestone is eligible.
 
 | Target (Berlin) | Milestone | Intended focus | Gate |
 | --- | --- | --- | --- |
-| 27 Nov 2026 | **v0.7.1 — Quality & Polish** | Optional bugfixes, CLI UX, verified regressions | Only if concrete fixes exist |
-| 11 Dec 2026 | **v0.8.0 — Deep Analysis** | Better dependency edge diagnostics, JS/TS import coverage, unknown-edge safety | Proven test fixtures and CI |
+| 27 Nov 2026 | **v0.7.1 — Quality & Polish** | Optional bugfixes, CLI UX, verified regressions (past target; not shipped) | Only if concrete fixes exist |
+| 11 Dec 2026 | **v0.8.0 — Deep Analysis** | Better dependency edge diagnostics, JS/TS import coverage, unknown-edge safety (past target; not shipped) | Proven test fixtures and CI |
 | 8 Jan 2027 | **v0.9.0 — Stability Candidate** | Compatibility review, integration examples, external beta evidence | Safety, reproducibility, clear limitations |
 | 5 Feb 2027 | **v1.0.0 — Stable Milestone** | Stable supported surface and documented long-term expectations | Independent beta validation, no unresolved high-risk regressions, explicit review |
 
-**No auto-published empty versions.** Future releases remain in planned state until implementation, verification, release notes and a human approval are in place. A missed target is delayed, not represented as shipped.
+**No auto-published empty versions.** Future releases remain in planned state until implementation, verification, release notes and a human approval are in place. A missed target remains open until the release is verified or the milestone is dropped.
 
-## Proposed next milestones (not shipped)
+## Delivery plan
 
-1. **Validation:** Compare AgentFast recommendations with Vitest's native changed/related test selection on real-world projects; synthetic CLI timings alone are not comparative evidence. See [issue #5](https://github.com/Brinkhagen/agentfast/issues/5).
-2. **Distribution:** Authenticate and publish the first npm package release, then configure the manual trusted-publisher workflow.
-3. **Stability:** Collect real external beta test evidence, review symbol-level analysis RFC, and define a carefully scoped v1.0.0 milestone.
+**As of 17 December 2026, the 0.7.1 and 0.8.0 target dates have passed.** Both remain planned in the [calendar](../config/release-calendar.json). The January and February dates remain conditional. The following acceptance criteria are proposed engineering gates. They grant no approval and change no release date. Keep the existing [release process](RELEASE.md), previous tags and downloads intact.
 
-Each new public release must include the previous versions, change log, tests and checked release notes.
+Steps 1–3 build on each other. Start recruiting beta projects and preparing release controls immediately. Evaluate beta outcomes on the hardened candidate. If the optional patch is skipped, carry all its gates into 0.8.0. Keep full CI independent of every advisory result.
 
-**Still under research:** symbol-accurate dependency propagation and test selection. The v0.7 research preview does not claim those capabilities. See [Issue #14](https://github.com/Brinkhagen/agentfast/issues/14).
+### 1. Contain incorrect advice and parser trust risks · P0 · 0.7.1 or first corrective release
+
+CLI and analysis maintainers address A1–A4 and S1 with security review.
+
+- [ ] Turn [F1–F7, F9 and F10](AUDIT-EVIDENCE-2026-12-17.md#entscheidungsfälle) into failing regression tests before fixing them. Retain the README-only, simple source and auth controls. Assert mode, reason, risk, candidates and exit status, including `--fail-on-full`.
+- [ ] Evaluate both path names and the index separately from the worktree. Across the regression matrix, zero high or critical risks yield `none` or `targeted`, zero deleted paths appear as test candidates and zero unaccounted source changes receive a partial recommendation.
+- [ ] Add the [two-consumer Vitest case](AUDIT-EVIDENCE-2026-12-17.md#vitest). Establish both baseline tests pass and only b fails after the edit. The plan must include b or require `full`. Accept a conservative fallback until step 2.
+- [ ] Remove implicit parser loading from the target project. Test a trusted compiler, no compiler and an untrusted resolution context. Assert zero loads from the target tree, explicit preview status and identical primary decisions and candidates across all three.
+
+**To close this step,** attach the before/after fixture results, reviewed trust model and green full CI to the corrective change. Defer feature work that could narrow selection until this gate passes.
+
+### 2. Make supported imports and uncertainty explicit · P1 · 0.8.0
+
+After step 1, analysis and test maintainers address A2, A5–A6 and T1.
+
+- [ ] Publish a support table and run all 14 cases from the review. For multiline and compact static imports select both tests exactly. Ignore imports in comments, distinguish literal from computed calls and report every unsupported local edge in the negative fixtures.
+- [ ] Add paired positive and negative cases for re-exports, CommonJS, exact and wildcard aliases, ambiguous JS/TS targets, package exports, pnpm declarations and Astro scripts. Cover cycles, unreadable directories, ignored tracked tests, symlinks, conflicts and missing Git history.
+- [ ] Test at and immediately above each applicable bound, including 12,000 files, 512 KiB per script, 128 changed modules, 1,024 preview modules and 12,000 preview edges. Verify a bounded diagnostic and `full` for incomplete primary source analysis. Preview limits must leave the primary plan unchanged.
+- [ ] Record the path from each changed module to its candidate tests or the reason for broader verification. On the supported positive corpus require exact expected sets. On the uncertainty corpus require zero unsafe narrow decisions. Report counts for both groups separately so always returning `full` cannot pass.
+
+**To close this step,** publish fixture inputs, expected outcomes, actual results and runner versions with the PR. Keep the [symbol preview](SYMBOL-IMPACT-RFC.md) advisory throughout 1.0. Any future narrowing requires separate validation under [issue #14](https://github.com/Brinkhagen/agentfast/issues/14).
+
+### 3. Stabilize the CLI and operating limits · P1 · 0.9.0 candidate
+
+After step 2, CLI, CI and documentation maintainers address S2–S3, T1, L1, D1–D2 and R3.
+
+- [ ] Publish a JSON schema, reason-code list, error contract and support policy. Validate stored v1 examples and fresh reports for all three modes, both JSON flags, preview states and exits 0/1/2. Test text and Markdown escaping, `NO_COLOR`, `doctor`, repeat `init`, output collisions and redaction of synthetic sensitive input. No silent breaking field or exit-code changes.
+- [ ] Run required Linux, Windows and macOS jobs on Node 22, 24 and 26, with the old minimum checked until a documented support change. Exercise both parser profiles for every candidate SHA. Require zero failed tests, zero skipped parser cases in the enabled job and a successful symlink test on at least one platform. Track skipped tests by name.
+- [ ] Fix the Windows npm launcher in the comparison. Run its four cases and the failing-test counterexample on Windows and Linux with a locked toolchain. Check all shipped scripts for syntax. Verify current install examples, security support table, citation, calendar, website and active guides agree. Preserve historical notes.
+- [ ] Define aggregate scan limits for bytes, edges, diagnostics and elapsed time. Record CLI p50, p95 and peak RSS for clean, docs-only and source changes at 100, 1,000 and 5,000 files. Collect at least 30 measured runs per case on the same runner for baseline and candidate. Investigate any p95 or peak RSS increase above 20% and require a fix or documented review before promotion. Measure parser mode separately.
+
+**To close this step,** archive the matrix, schema checks, skips and raw samples against a commit SHA. The Windows numbers in the audit are exploratory and cannot serve as thresholds on a different runner.
+
+### 4. Prove distribution integrity · P0 before npm, P1 before the next GitHub release
+
+The release maintainer and authorized npm scope owner can address R1–R3 and S3 in parallel with step 1. Each release must pass its applicable earlier gates.
+
+- [ ] Bind approval, CI, CodeQL, tag and archive digest to the same candidate. Verify existing tags independently. Rehearse an early date, no approval, changed SHA, tag mismatch, failed or pending checks, missing notes, registry error, duplicate version and digest mismatch. All negative cases must stop before publication. Test the positive path with a simulated publisher.
+- [ ] Pin Actions by verified commit and release tools by version. Run installation and tests without publication permissions. Use a protected publishing job for the verified tarball only. Before npm dispatch, require a published GitHub release, its validated tag, successful checks and matching digest.
+- [ ] Inspect `npm pack --json` against an explicit file list. Install the same tarball in empty projects on all three operating systems. Invoke the installed binary for version, help, doctor, targeted, full and invalid-base cases, checking JSON and exit codes. Verify the package name, license, bin and lockfile agree.
+- [ ] For [#13](https://github.com/Brinkhagen/agentfast/issues/13), record legitimate scope ownership and the approved first-publish route. After separately authorized publication, verify an exact-version public lookup, matching `dist.integrity` and clean installation. Verify the trusted publisher configuration and provenance on its first OIDC release. Document how to deprecate a bad version and restore a known-good install without rewriting tags.
+
+**To close this step,** submit a release record with SHA, approvals, job links, digest and installation results. An npm dry run cannot establish registry availability. If npm remains blocked, keep its status pending and explicitly review distribution scope before considering 1.0.
+
+### 5. Validate independently and decide on 1.0 · P1 · 0.9.0 to 1.0.0
+
+The beta coordinator and release maintainer validate the candidate after steps 1–3 and check distribution evidence from step 4.
+
+- [ ] Collect at least three independent, redacted project reports under [#12](https://github.com/Brinkhagen/agentfast/issues/12). Include a TypeScript application and a workspace, with React or Astro represented. Each report must cover an ordinary edit, a sensitive change and an uncertain or structural change, for at least nine observations overall.
+- [ ] Record base SHA, versions, expected affected tests, AgentFast decision, native runner selection where available and independent full-suite outcome. Establish a passing baseline and isolate pre-existing failures. Count missing affected tests in targeted plans, unsafe `none` outcomes, unnecessary full recommendations and inconclusive cases separately. Include counts and denominators. A passing full suite alone cannot establish the expected test set.
+- [ ] Require zero unresolved P0/P1 findings, zero known missed failing tests in the supported validation set and zero unsafe `none` results. Reproduce each discrepancy in a sanitized fixture and rerun after a fix. Mark unknown outcomes as inconclusive and replace them before counting the minimum reports.
+- [ ] Review the final support matrix, migration notes, changelog, known limitations, distribution evidence and recovery procedure. Attach fresh results for the exact release commit. Require explicit maintainer approval under the calendar policy. Delay the release if any required gate lacks evidence.
+
+**Version 1.0 targets a local, explainable file-level advisory with a documented CLI and JSON contract.** Claims about production speedups, universal recall or symbol-level exclusion require separate evidence.

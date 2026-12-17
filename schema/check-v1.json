@@ -1,0 +1,409 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AgentFast check report v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "tool",
+    "base",
+    "repository",
+    "summary",
+    "decision",
+    "changes",
+    "risks",
+    "affectedTests",
+    "diagnostics",
+    "notes"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "tool": {
+      "const": "agentfast"
+    },
+    "base": {
+      "type": "string"
+    },
+    "repository": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "changed",
+        "scannedFiles",
+        "totalTests",
+        "affectedTests",
+        "severity"
+      ],
+      "properties": {
+        "changed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scannedFiles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalTests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "affectedTests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "severity": {
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "graphScanned": {
+          "type": "boolean"
+        },
+        "scanTruncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "required": [
+        "mode",
+        "reason",
+        "confidence"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "none",
+            "targeted",
+            "full"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "NO_CHANGES",
+            "DOCUMENTATION_ONLY",
+            "HIGH_RISK_CHANGE",
+            "SCAN_LIMIT_REACHED",
+            "STRUCTURAL_CHANGE",
+            "INCOMPLETE_DEPENDENCY_GRAPH",
+            "NO_MATCHING_TESTS",
+            "AFFECTED_TESTS_FOUND"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "heuristic",
+            "high"
+          ]
+        }
+      }
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "status"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "previousPath": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "severity",
+          "code",
+          "description"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "affectedTests": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "reason"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "matched",
+          "route"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "matched": {
+            "type": "boolean"
+          },
+          "route": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "symbolImpact": {
+      "type": "object",
+      "required": [
+        "status",
+        "parser",
+        "caveat",
+        "diagnostics",
+        "changes"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "unavailable",
+            "partial",
+            "inconclusive",
+            "preview"
+          ]
+        },
+        "parser": {
+          "type": "string"
+        },
+        "caveat": {
+          "type": "string"
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "path",
+                  "reason"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "changedExports",
+              "nonExportStatementsChanged",
+              "interpretation"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "changedExports": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "change"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "change": {
+                      "enum": [
+                        "modified",
+                        "added",
+                        "removed"
+                      ]
+                    }
+                  }
+                }
+              },
+              "nonExportStatementsChanged": {
+                "type": "boolean"
+              },
+              "interpretation": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "consumerPreview": {
+          "type": "object",
+          "required": [
+            "status",
+            "disclaimer",
+            "candidates",
+            "diagnostics"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "unavailable",
+                "partial",
+                "inconclusive",
+                "preview"
+              ]
+            },
+            "disclaimer": {
+              "type": "string"
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "path",
+                  "exportedNames",
+                  "directImporters",
+                  "possibleTests",
+                  "interpretation"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "exportedNames": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "directImporters": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "possibleTests": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "interpretation": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "diagnostics": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "path",
+                      "reason"
+                    ],
+                    "properties": {
+                      "path": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "scannedModules": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "scannedEdges": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

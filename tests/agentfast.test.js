@@ -135,3 +135,25 @@ test('fail-on-full exit status remains 2 with Markdown output',t=>{
  assert.equal(r.status,2,r.stderr);
  assert.match(r.stdout,/Full test suite/);
 });
+
+test('doctor reads only bounded JSON, init never overwrites', t => {
+  const root=fixture(t,{'package.json':'{"name":"fixture"}'});
+  const cli=resolve('bin/agentfast.js');
+  const doctor=()=>JSON.parse(run(process.execPath,[cli,'doctor','--json'],root));
+  assert.equal(doctor().packageName,'fixture');
+  write(root,'package.json',JSON.stringify({name:'large',pad:'a'.repeat(256*1024)}));
+  assert.equal(doctor().packageName,null);
+  run(process.execPath,[cli,'init'],root);
+  write(root,'AGENTFAST.md','preserve');
+  assert.equal(spawnSync(process.execPath,[cli,'init'],{cwd:root}).status,1);
+  assert.equal(readFileSync(join(root,'AGENTFAST.md'),'utf8'),'preserve');
+});
+test('reports remove input control characters and parser errors omit manifest text', t => {
+  const root=fixture(t,{'package.json':'{synthetic-private-value}', 'tsconfig.json':'{synthetic-private-value}'});
+  const p=analyze(root);
+  assert.doesNotMatch(JSON.stringify(p),/synthetic-private-value/);
+  p.risks=[{path:'bad\x1b[31m\nline\u202e',code:'AUTH_CHANGE'}];
+  for(const output of [formatReport(p,{color:false}),formatMarkdownReport(p)]){
+    assert.doesNotMatch(output,/\x1b|\u202e|\nline/);
+  }
+});

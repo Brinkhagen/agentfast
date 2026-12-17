@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "tool": "agentfast",
+  "base": "HEAD",
+  "repository": "sample",
+  "summary": {
+    "changed": 0,
+    "scannedFiles": 11,
+    "totalTests": 0,
+    "affectedTests": 0,
+    "severity": "low"
+  },
+  "decision": {
+    "mode": "none",
+    "reason": "NO_CHANGES",
+    "confidence": "high"
+  },
+  "changes": [],
+  "risks": [],
+  "affectedTests": [],
+  "diagnostics": [
+    {
+      "path": "src/cli.js",
+      "reason": "computed dynamic import or require"
+    },
+    {
+      "path": "src/symbol-consumers.js",
+      "reason": "computed dynamic import or require"
+    }
+  ],
+  "notes": [
+    "2 imports/files could not be resolved reliably.",
+    "Static analysis cannot prove test completeness. Always run full required checks before merging or releasing."
+  ]
+}
