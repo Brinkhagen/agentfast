@@ -1,12 +1,12 @@
 {
   "name": "@brinkhagen/agentfast",
   "version": "0.7.0",
-  "description": "Conservative, explainable test planning for AI-assisted code changes.",
+  "description": "Risk-aware Git diff test impact analysis and explainable test recommendations for JavaScript, TypeScript, Codex, Claude Code and CI.",
   "type": "module",
   "private": false,
   "license": "MIT",
   "author": "BRINKHAGEN UG (haftungsbeschränkt)",
-  "homepage": "https://github.com/Brinkhagen/agentfast#readme",
+  "homepage": "https://brinkhagen.github.io/agentfast/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Brinkhagen/agentfast.git"
@@ -49,6 +49,16 @@
     "jest",
     "developer-tools",
     "change-impact",
-    "ci"
+    "ci",
+    "test-impact-analysis",
+    "test-impact",
+    "coding-agents",
+    "git",
+    "typescript",
+    "javascript",
+    "astro",
+    "pnpm",
+    "github-actions",
+    "local-first"
   ]
 }

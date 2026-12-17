@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#090e22">
 <meta name="description" content="Why targeted tests after AI-generated code need a conservative risk policy. An honest technical walkthrough and reproducible AgentFast demo.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:type" content="article">
 <meta property="og:title" content="AI agents changed your code. Which tests should you run?">
 <meta property="og:description" content="A practical, conservative approach to selecting fast feedback tests after AI coding changes—and knowing when not to skip the full suite.">
-<meta property="og:image" content="https://raw.githubusercontent.com/Brinkhagen/agentfast/main/docs/assets/agentfast-hero.svg">
+<meta property="og:image" content="https://brinkhagen.github.io/agentfast/assets/agentfast-cover.jpg">
 <meta property="og:url" content="https://brinkhagen.github.io/agentfast/articles/which-tests-after-ai-code.html">
 <link rel="canonical" href="https://brinkhagen.github.io/agentfast/articles/which-tests-after-ai-code.html">
 <link rel="icon" type="image/svg+xml" href="../assets/agentfast-mark.svg">
@@ -32,7 +34,7 @@ ul{padding-left:24px}li{margin:9px 0;color:#d7e3f6}footer{border-top:1px solid v
 <header><div class="overline">Engineering notes / Testing strategy / Open source</div>
 <h1>AI agents changed your code. <span style="color:#5de1fa">Which tests should you run?</span></h1>
 <p class="lede">A faster feedback loop is useful. Blindly skipping tests is not. Here’s a reproducible, conservative approach for JavaScript and TypeScript projects.</p>
-<div class="meta">BRINKHAGEN Open Source · November 2026 · AgentFast v0.6.0 public beta</div></header>
+<div class="meta">BRINKHAGEN Open Source · November 2026 · AgentFast v0.7.0 public beta</div></header>
 <article>
 <h2>The problem isn't just running fewer tests</h2>
 <p>After a coding agent edits a file, you need quick feedback. Re-running the entire test suite after every small local edit can be frustrating. But choosing one nearby test just because it looks relevant can miss changes in authentication, billing, shared configuration, database migrations or consumers that static analysis couldn't discover.</p>
@@ -42,10 +44,10 @@ ul{padding-left:24px}li{margin:9px 0;color:#d7e3f6}footer{border-top:1px solid v
 <p><strong>Scenario A:</strong> A small math module changes. A test directly imports that module and there are no unresolved local dependencies. AgentFast may suggest the related test file for immediate feedback.</p>
 <p><strong>Scenario B:</strong> A file under an authentication-sensitive path changes. Even if a nearby test exists, AgentFast recommends the full suite because of the risk classification.</p>
 <div class="pair">
-<figure><img src="../assets/cli-targeted.svg" alt="AgentFast showing a targeted test recommendation"><figcaption>Focused change: candidate tests for local feedback.</figcaption></figure>
-<figure><img src="../assets/cli-full.svg" alt="AgentFast showing a full-suite recommendation"><figcaption>Sensitive change: conservative full-suite recommendation.</figcaption></figure>
+<figure><img src="../assets/cli-targeted.png" alt="AgentFast showing a targeted test recommendation"><figcaption>Focused change: candidate tests for local feedback.</figcaption></figure>
+<figure><img src="../assets/cli-full.png" alt="AgentFast showing a full-suite recommendation"><figcaption>Sensitive change: conservative full-suite recommendation.</figcaption></figure>
 </div>
-<p>These images are styled representations of the included demo, <em>not</em> benchmarks or proof of faster execution.</p>
+<p>These images reproduce actual output from the included demo on Linux with Node.js 24.24.0, styled for readability. They are <em>not</em> performance benchmarks.</p>
 <h2>Try both outcomes on your own machine</h2>
 <p>AgentFast is a free, MIT-licensed Node.js CLI. It requires Git and Node.js 20+. It does not call an LLM API, upload your source code or depend on a remote account.</p>
 <pre><code>git clone https://github.com/Brinkhagen/agentfast.git
@@ -55,7 +57,7 @@ npm run verify
 node examples/demo.mjs</code></pre>
 <p>The demo creates a temporary disposable Git repository, simulates a focused module change and then an authentication-related change, prints the two recommendations and cleans up. You don't need to risk an existing project.</p>
 <p>AgentFast v0.4 adds conservative npm/yarn workspace package imports and static Astro component imports. Analysis remains file-level, not symbol-level; it does not guarantee a measurable CI speedup. See <a href="https://github.com/Brinkhagen/agentfast/blob/main/docs/V04-WORKSPACES-ASTRO.md">supported patterns and limitations</a>.</p>
-<p>To run the CLI on your own repository, install the versioned package from <a href="https://github.com/Brinkhagen/agentfast/releases/tag/v0.6.0">GitHub Releases</a> or run <code>npm link</code> from the checkout and use <code>agentfast check --base HEAD</code> in the target Git project.</p>
+<p>To run the CLI on your own repository, install the versioned package from <a href="https://github.com/Brinkhagen/agentfast/releases/tag/v0.7.0">GitHub Releases</a> or run <code>npm link</code> from the checkout and use <code>agentfast check --base HEAD</code> in the target Git project.</p>
 <h2>What the tool actually analyzes</h2>
 <p>AgentFast reads Git changes and applies transparent path-risk rules. It traverses straightforward relative JS/TS imports to find potentially related tests, emits reason codes, and falls back to full testing for sensitive paths, structural changes and incomplete analysis. Version 0.2 adds Markdown and JSON reports for humans and CI summaries.</p>
 <pre><code>agentfast check --base HEAD --format markdown

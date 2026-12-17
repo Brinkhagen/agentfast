@@ -2,7 +2,7 @@
 
 AgentFast is **an advisory**, not an automatic test runner or official extension of Codex, Claude Code, GitHub, Vitest or Jest. It reads local Git changes and suggests quick feedback tests only for sufficiently understood changes.
 
-## Commands (v0.4.0)
+## Commands (v0.7.0)
 
 Run from a Git repository after installing AgentFast:
 
@@ -36,7 +36,7 @@ For pull requests from forks, consider whether your checkout, base ref and requi
 | `targeted` | Run suggested test files for **local feedback** and all required CI before merging. |
 | `none` | No code tests advised for an empty or docs-only diff; keep required CI. |
 
-The import graph is heuristic. Advanced path aliases, pnpm-only workspaces, conditional exports, dynamic imports and unfamiliar file types can require broader testing, and the tool does not guarantee test completeness.
+The import graph is heuristic. Advanced path aliases, complex pnpm workspaces, conditional exports, dynamic imports and unfamiliar file types can require broader testing, and the tool does not guarantee test completeness.
 
 ## Codex / Claude Code workflow
 
@@ -46,4 +46,4 @@ The import graph is heuristic. Advanced path aliases, pnpm-only workspaces, cond
 4. If targeted, use suggested tests for fast feedback. If full, run the full relevant suite.
 5. **Always** run required protected CI gates before merging or deploying.
 
-The JSON schema remains `schemaVersion: 1` in v0.2.0. AgentFast does not execute tests itself or send source to a model/API.
+The JSON schema remains `schemaVersion: 1` in v0.7.0. AgentFast does not execute tests itself or send source to a model/API.
