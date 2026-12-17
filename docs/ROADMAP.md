@@ -73,7 +73,7 @@ Dates are public **engineering targets**, not claims that the code already exist
 
 ## Delivery plan
 
-See the [18 December validation record](VALIDATION-2026-12-18.md) for the candidate commits, measurements, CI links and outstanding operator decisions. Checked items describe evidence on the development branches. They confer no approval. Repeat applicable checks on the actual release SHA.
+See the [18 December validation record](VALIDATION-2026-12-18.md) and [follow-up candidate review](CANDIDATE-REVIEW-2026-12-18.md) for the candidate commits, measurements, CI links and outstanding operator decisions. Checked items describe evidence on the development branches. They confer no approval. Repeat applicable checks on the actual release SHA.
 
 **As of 17 December 2026, the 0.7.1 and 0.8.0 target dates have passed.** Both remain planned in the [calendar](../config/release-calendar.json). The January and February dates remain conditional. The following acceptance criteria are proposed engineering gates. They grant no approval and change no release date. Keep the existing [release process](RELEASE.md), previous tags and downloads intact.
 
