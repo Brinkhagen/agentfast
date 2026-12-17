@@ -172,7 +172,25 @@ try {
   assert.deepEqual(complete,baseline);
   const oracle = {baseline,quick,changed,complete,recommended:plan.affectedTests,failed:['b.test.js']};
   console.log('Multiline consumer regression verified. Both changed and full runs caught b.test.js.');
+  const previewStates = [enhanced.symbolImpact.status];
+  if (process.env.AGENTFAST_EXPECT_PARSER)
+    assert.equal(enhanced.symbolImpact.status,process.env.AGENTFAST_EXPECT_PARSER);
+  if (enhanced.symbolImpact.status === 'preview') {
+    function validatePreview(status) {
+      const normal = checkReport(JSON.parse(call(process.execPath,[agentfast,'check','--json']).text));
+      const extra = checkReport(JSON.parse(call(process.execPath,[agentfast,'check','--json','--symbol-impact']).text));
+      assert.equal(extra.symbolImpact.status,status);
+      assert.deepEqual(extra.decision,normal.decision);
+      assert.deepEqual(extra.affectedTests,normal.affectedTests);
+      previewStates.push(status);
+    }
+    put('src/x.js','export const x=;\n');
+    validatePreview('partial');
+    for (let i=0; i<128; i++) put('src/extra'+i+'.js','export const y=1;\n');
+    validatePreview('inconclusive');
+  } else assert.equal(enhanced.symbolImpact.status,'unavailable');
   const summary = {
+    previewStates,
     oracle,
     methodology: 'same minimal TypeScript Git fixture, baseline HEAD, uncommitted changes, npm vitest 5.1.0',
     note: 'No speedup claim. AgentFast CLI time does not include running tests. Vitest wall time includes test execution. Full CI always mandatory.',

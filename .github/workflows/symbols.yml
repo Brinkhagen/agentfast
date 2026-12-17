@@ -32,7 +32,7 @@ jobs:
         run: npm install --no-save --package-lock=false --ignore-scripts typescript@5.8.3
       - name: Verify real AST paths and existing safety behavior
         run: |
-          node -e "require('node:assert/strict').equal(require('typescript').version, '5.8.3')"
+          node --input-type=module -e "import { loadParser } from './src/symbols.js'; import assert from 'node:assert/strict'; assert.equal(loadParser('tests')?.version, '5.8.3')"
           npm run verify
       - name: Pack the CLI without adding a runtime TypeScript dependency
         run: npm pack --dry-run

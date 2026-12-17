@@ -29,7 +29,12 @@ jobs:
         run: |
           npm ci
           npm run verify
+      - name: Exercise parser-enabled JSON contracts on Linux
+        if: runner.os == 'Linux'
+        run: npm install --no-save --package-lock=false --ignore-scripts typescript@5.8.3
       - name: Compare in isolated TS fixture
+        env:
+          AGENTFAST_EXPECT_PARSER: ${{ runner.os == 'Linux' && 'preview' || 'unavailable' }}
         shell: bash
         run: npm run compare:vitest -- --output "$RUNNER_TEMP/vitest-comparison.json"
       - name: Upload raw machine-readable comparison

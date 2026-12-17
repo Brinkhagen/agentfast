@@ -27,7 +27,9 @@ function fixture(t, files = base) {
     const result = spawnSync(process.execPath, [resolve('bin/agentfast.js'), 'check', '--json', '--fail-on-full'],
       { cwd: root, encoding: 'utf8' });
     assert.equal(result.status, exit, result.stderr || result.stdout);
-    return JSON.parse(result.stdout);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.decision.mode, exit === 2 ? 'full' : 'targeted');
+    return report;
   }
   return { root, plan, put, git, commit, check };
 }
@@ -36,8 +38,10 @@ for (const [path, risk] of [['auth/login.ts', 'AUTH_CHANGE'], ['migrations/1.sql
   ['package.json', 'CONFIG_CHANGE'], ['payments/order.js', 'PAYMENT_CHANGE']]) {
   test('F1 risk overrides docs for ' + path, t => {
     const f = fixture(t);
+    f.commit();
     f.put('docs/' + path, '{}');
-    const p = f.plan('docs/' + path);
+    const p = f.check(2);
+    assert.deepEqual(p.affectedTests,[]);
     assert.equal(p.decision.reason, 'HIGH_RISK_CHANGE');
     assert.equal(p.risks[0].code, risk);
     assert.equal(p.decision.mode, 'full');
@@ -99,7 +103,11 @@ for (const [label, statement] of [
 ]) {
   test(label + ' retains both consumers', t => {
     const f = fixture(t, { ...base, 'b.test.js': statement });
-    const p = f.plan('src/x.js');
+    f.commit();
+    f.put('src/x.js','export const x=2;');
+    const p = f.check(0);
+    assert.equal(p.decision.reason,'AFFECTED_TESTS_FOUND');
+    assert.deepEqual(p.risks,[]);
     assert.deepEqual(p.affectedTests, ['a.test.js', 'b.test.js']);
     assert.equal(p.decision.mode, 'targeted');
   });
@@ -107,7 +115,11 @@ for (const [label, statement] of [
 for (const call of ["import('./src/' + 'x.js')", "require('./src/' + name)", 'import(path)']) {
   test('F10 computed call requires full ' + call, t => {
     const f = fixture(t, { ...base, 'b.test.js': call });
-    assert.equal(f.plan('src/x.js').decision.reason, 'INCOMPLETE_DEPENDENCY_GRAPH');
+    f.commit();
+    f.put('src/x.js','export const x=2;');
+    const p = f.check(2);
+    assert.equal(p.decision.reason,'INCOMPLETE_DEPENDENCY_GRAPH');
+    assert.ok(p.diagnostics.some(d=>d.path==='b.test.js'));
   });
 }
 test('F11 comments and quoted examples create no edges', t => {

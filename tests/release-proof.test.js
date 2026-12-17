@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyRelease, verifyApproval, verifyDistribution, verifyChecks } from '../scripts/release-proof.mjs';
+import { verifyEnvironment, verifyRelease, verifyApproval, verifyDistribution, verifyChecks } from '../scripts/release-proof.mjs';
 import { mkdtempSync, readFileSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -21,6 +21,20 @@ const checks=['ci','codeql','symbols','benchmarks','vitest-comparison'].map((fil
 }));
 const release={tag_name:'v'+version,published_at:'2026-12-12T00:00:00Z',
   assets:[{name:'brinkhagen-agentfast-'+version+'.tgz',digest:'sha256:'+digest}]};
+const reviewers = { type:'required_reviewers', prevent_self_review:true, reviewers:[{type:'User',reviewer:{id:123}}] };
+const environment = { name:'github-release', protection_rules:[reviewers], deployment_branch_policy:{custom_branch_policies:true} };
+const policies = {total_count:1, branch_policies:[{name:'main', type:'branch'}]};
+
+test('publication requires an existing main-only environment with independent review',()=>{
+  verifyEnvironment('github-release',environment,policies);
+  for (const change of [{name:'other'}, {protection_rules:[]}, {deployment_branch_policy:null},
+    {protection_rules:[{...reviewers,prevent_self_review:false}]}, {protection_rules:[{...reviewers,reviewers:[]}]}])
+    assert.throws(()=>verifyEnvironment('github-release',{...environment,...change},policies));
+  for (const change of [{total_count:2},{branch_policies:[{name:'main',type:'tag'}]},
+    {branch_policies:[{name:'*',type:'branch'}]}, {branch_policies:[]}])
+    assert.throws(()=>verifyEnvironment('github-release',environment,{...policies,...change}));
+});
+
 const github={mode:'github',sha,main:sha,version,digest,release:null};
 const npm={...github,mode:'npm',tag:sha,release,registryStatus:404};
 
@@ -98,7 +112,7 @@ test('read-only proof checks a real two-commit history against simulated GitHub 
   const hash=createHash('sha256').update('synthetic').digest('hex');
   process.env={...env,MODE:'github',VERSION:version,GITHUB_SHA:head,GITHUB_REF:'refs/heads/main',
     GITHUB_REPOSITORY:'Brinkhagen/agentfast',GH_TOKEN:'fixture',GITHUB_OUTPUT:'output',ARCHIVE:'package.tgz'};
-  let published=false, outage=false;
+  let published=false, outage=false, configured=false;
   globalThis.fetch=async (url,options)=>{
     assert.equal(options.method,undefined);
     const ok=value=>Response.json(value);
@@ -108,6 +122,12 @@ test('read-only proof checks a real two-commit history against simulated GitHub 
       return missing();
     }
     assert.ok(url.startsWith('https://api.github.com/repos/Brinkhagen/agentfast/'));
+    if (url.includes('/environments/')) {
+      if (!configured) return missing();
+      const name = process.env.MODE === 'npm' ? 'npm-production' : 'github-release';
+      assert.ok(url.includes('/environments/'+name));
+      return ok(url.endsWith('/deployment-branch-policies') ? policies : {...environment,name});
+    }
     if (url.includes('/actions/runs?')) return ok({total_count:checks.length,
       workflow_runs:checks.map(run=>({...run,head_sha:head}))});
     if (url.includes('/releases/tags/')) {
@@ -117,6 +137,8 @@ test('read-only proof checks a real two-commit history against simulated GitHub 
     if (url.includes('/git/ref/tags/') && !published) return missing();
     return ok({object:{type:'commit',sha:head}});
   };
+  await assert.rejects(verifyRelease(),/404/);
+  configured=true;
   await verifyRelease();
   assert.ok(readFileSync('output','utf8').includes('digest='+hash));
   outage=true;

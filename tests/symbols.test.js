@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { cpSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { loadParser, analyzeSymbolChanges } from '../src/symbols.js';
@@ -107,7 +108,7 @@ test('CLI JSON symbol preview never changes the selection recommendation',t=>{
  assert.equal(enhanced.decision.mode,standard.decision.mode);
  assert.deepEqual(enhanced.affectedTests,standard.affectedTests);
  assert.ok(['preview','unavailable'].includes(enhanced.symbolImpact.status));
- if(typescript) assert.equal(enhanced.symbolImpact.status,'preview');
+ assert.equal(enhanced.symbolImpact.status,typescript ? 'preview' : 'unavailable');
 });
 
 test('S1 compiler lookup never loads from the target or tool checkout under analysis', t => {
@@ -127,4 +128,26 @@ test('oversized base blob is not fed to the compiler', {skip:!typescript}, t => 
   const result = analyzeSymbolChanges(root, 'HEAD', listChanges(root), {typescript});
   assert.equal(result.status, 'partial');
   assert.match(result.diagnostics[0].reason, /base revision/);
+});
+
+test('missing or altered compiler cannot load or change the CLI plan', async t => {
+  const root = fixture(t, baseline);
+  put(root, 'src/core.ts', 'export const add = (x: number) => x + 2;');
+  const install = mkdtempSync(join(tmpdir(),'af-parser-install-'));
+  t.after(() => rmSync(install,{recursive:true,force:true}));
+  for (const path of ['bin','src','package.json']) cpSync(resolve(path),join(install,path),{recursive:true});
+  const cli = join(install,'bin/agentfast.js');
+  const check = (...args) => JSON.parse(run(process.execPath,[cli,'check','--json',...args],root));
+  const baselinePlan = check();
+  assert.equal(baselinePlan.decision.mode,'targeted');
+  const copied = await import(pathToFileURL(join(install,'src/symbols.js')).href);
+  const loads = [];
+  for (const altered of [false,true]) {
+    if (altered) put(install,'node_modules/typescript/lib/typescript.js','// inert, wrong digest');
+    assert.equal(copied.loadParser(root, file => loads.push(file)),null);
+    assert.deepEqual(loads,[]);
+    const {symbolImpact,...plan} = check('--symbol-impact');
+    assert.equal(symbolImpact.status,'unavailable');
+    assert.deepEqual(plan,baselinePlan);
+  }
 });

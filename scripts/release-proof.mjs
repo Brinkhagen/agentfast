@@ -67,9 +67,22 @@ export function verifyDistribution({ mode, sha, version, main, tag, release, dig
   assert.equal(registryStatus,404,'registry must confirm missing version');
 }
 
+export function verifyEnvironment(name, environment, policies) {
+  assert.equal(environment.name, name);
+  const review = environment.protection_rules.find(rule => rule.type === 'required_reviewers');
+  assert.equal(review?.prevent_self_review, true, 'independent environment approval required');
+  assert.ok(Array.isArray(review.reviewers) && review.reviewers.some(entry =>
+    ['User', 'Team'].includes(entry.type) && Number.isInteger(entry.reviewer?.id)), 'no environment reviewers');
+  assert.equal(environment.deployment_branch_policy?.custom_branch_policies, true);
+  assert.equal(policies.total_count, 1, 'allow only main to deploy');
+  assert.equal(policies.branch_policies.length, 1);
+  assert.equal(policies.branch_policies[0].name, 'main');
+  assert.equal(policies.branch_policies[0].type, 'branch');
+}
+
 async function github(path, optional = false) {
   const response = await fetch('https://api.github.com/repos/'+repository+'/'+path,{
-    headers:{authorization:'Bearer '+process.env.GH_TOKEN,accept:'application/vnd.github+json'},
+    headers:{authorization:'Bearer '+process.env.GH_TOKEN,accept:'application/vnd.github+json','X-GitHub-Api-Version':'2026-03-10'},
     signal:AbortSignal.timeout(15000), redirect:'error'
   });
   if (optional && response.status === 404) return null;
@@ -89,6 +102,11 @@ export async function verifyRelease() {
   assert.equal(git('rev-parse','HEAD'),head);
   const main = (await github('git/ref/heads/main')).object.sha;
   assert.equal(head,main,'run only from current main');
+  // Referencing a nonexistent environment in a job can create it unprotected.
+  // Verify the protections with read access before scheduling a publishing job.
+  const environment = mode === 'github' ? 'github-release' : 'npm-production';
+  const endpoint = 'environments/' + environment;
+  verifyEnvironment(environment, await github(endpoint), await github(endpoint + '/deployment-branch-policies'));
   const remote = await github('git/ref/tags/v'+version, true);
   if (remote) assert.equal(remote.object.type,'commit','expected a lightweight release tag');
   const tag = remote?.object.sha;
