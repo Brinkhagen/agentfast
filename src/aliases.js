@@ -63,6 +63,7 @@ export function loadAliases(root) {
   const diagnostics = [];
   let rules = [];
   let baseUrl = '';
+  let explicitBase = false;
   if (configFile) {
     try {
       const full = join(root, configFile);
@@ -75,6 +76,7 @@ export function loadAliases(root) {
       if (typeof opts !== 'object' || Array.isArray(opts)) throw new Error('invalid compilerOptions');
       if (opts.baseUrl != null) {
         if (typeof opts.baseUrl !== 'string' || opts.baseUrl.includes('\\')) throw new Error('invalid baseUrl');
+        explicitBase = true;
         baseUrl = posix.normalize(opts.baseUrl || '.');
         if (baseUrl === '.') baseUrl = '';
         if (baseUrl && !insideRepo(baseUrl)) throw new Error('baseUrl leaves repository');
@@ -82,8 +84,8 @@ export function loadAliases(root) {
       if (opts.paths != null) {
         if (!opts.paths || typeof opts.paths !== 'object' || Array.isArray(opts.paths)) throw new Error('invalid paths');
         rules = Object.entries(opts.paths).map(([key, values]) => {
-          if (!key || wildcardCount(key) > 1 || key.includes('\\') || !Array.isArray(values) || values.length === 0 || values.some(v => typeof v !== 'string' || !v || wildcardCount(v) > 1 || v.includes('\\'))) throw new Error('unsupported path alias configuration');
-          return { key, values, specificity: key.replace('*', '').length };
+          if (!key || wildcardCount(key) > 1 || key.includes('\\') || !Array.isArray(values) || values.length === 0 || values.some(v => typeof v !== 'string' || !v || wildcardCount(v) > wildcardCount(key) || v.includes('\\'))) throw new Error('unsupported path alias configuration');
+          return { key, values, specificity: key.length - wildcardCount(key) };
         });
       }
     } catch (error) {
@@ -96,13 +98,13 @@ export function loadAliases(root) {
     resolve(spec, lookup) {
       const matches = rules.map(rule => ({ rule, part: matchKey(rule.key, spec) })).filter(r => r.part !== null)
         .sort((a,b) => Number(!a.rule.key.includes('*')) - Number(!b.rule.key.includes('*')) || a.rule.specificity - b.rule.specificity).reverse();
-      if (!matches.length) return ALIAS_LIKE.test(spec) || (baseUrl && targets(posix.join(baseUrl, spec), lookup).length) ? { kind: 'unknown', reason: 'unresolved alias import: ' + spec } : { kind: 'external' };
+      if (!matches.length) return ALIAS_LIKE.test(spec) || (explicitBase && targets(posix.join(baseUrl, spec), lookup).length) ? { kind: 'unknown', reason: 'unresolved alias import: ' + spec } : { kind: 'external' };
       const mostSpecific = matches.filter(m => m.rule.specificity === matches[0].rule.specificity && m.rule.key.includes('*') === matches[0].rule.key.includes('*'));
       if (mostSpecific.length !== 1) return { kind: 'unknown', reason: 'ambiguous alias mapping: ' + spec };
       const {rule, part} = mostSpecific[0];
       const resolved = new Set();
       for (const value of rule.values) {
-        const mapped = value.replace('*', () => part);
+        const mapped = value.split('*').join(part);
         if (posix.isAbsolute(mapped) || /^[a-z]:/i.test(mapped)) return { kind: 'unknown', reason: 'absolute alias target' };
         const path = posix.normalize(posix.join(baseUrl, mapped));
         if (!insideRepo(path)) return { kind: 'unknown', reason: 'alias escapes repository: ' + spec };
