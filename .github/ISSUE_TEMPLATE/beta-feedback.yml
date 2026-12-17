@@ -47,6 +47,16 @@ body:
     attributes:
       label: Minimal reproducible steps (optional)
       description: Please sanitize file names and output; do not share proprietary code, keys or private data.
+  - type: textarea
+    id: validation
+    attributes:
+      label: Independent project validation for 1.0 (optional)
+      description: Use a public SHA or anonymized baseline ID. Never include confidential paths or source. Report inconclusive outcomes explicitly.
+      placeholder: |
+        Project type, runner and versions, baseline ID and full-suite result
+        Ordinary edit | expected tests | plan and reason | native runner | full suite | misses
+        Sensitive edit | expected tests | plan and reason | native runner | full suite | misses
+        Structural or uncertain edit | expected tests | plan and reason | native runner | full suite | misses
   - type: checkboxes
     id: safety
     attributes:

@@ -77,7 +77,7 @@ async function github(path, optional = false) {
   return response.json();
 }
 
-async function main() {
+export async function verifyRelease() {
   const { MODE:mode, VERSION:version, GITHUB_SHA:head, GITHUB_REPOSITORY:repo,
     GITHUB_REF:ref, GH_TOKEN:token, GITHUB_OUTPUT:output, ARCHIVE:file } = process.env;
   assert.equal(repo,repository);
@@ -115,4 +115,4 @@ async function main() {
   appendFileSync(output,'sha='+sha+'\ndigest='+digest+'\nexisting_tag='+Boolean(tag)+'\n');
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await verifyRelease();

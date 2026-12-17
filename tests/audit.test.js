@@ -128,3 +128,48 @@ test('F14 ambiguous extensionless resolution requires full', t => {
   const f = fixture(t, { ...base, 'src/x.ts': x, 'b.test.js': "import {x} from './src/x';" });
   assert.equal(f.plan('src/x.js').decision.reason, 'INCOMPLETE_DEPENDENCY_GRAPH');
 });
+
+test('non-HEAD comparison retains committed changes and a separate index edit', t => {
+  const f = fixture(t);
+  f.commit();
+  const sha=f.git('rev-parse','HEAD').trim();
+  f.put('src/x.js','export const x=2;');
+  f.commit();
+  const report=()=>JSON.parse(execFileSync(process.execPath,[resolve('bin/agentfast.js'),'check','--base',sha,'--json'],{cwd:f.root}));
+  assert.deepEqual(report().affectedTests,['a.test.js']);
+  f.put('src/auth/session.js',x);
+  f.git('add','.');
+  assert.equal(report().decision.reason,'HIGH_RISK_CHANGE');
+});
+
+test('Git conflict and an unborn branch cannot produce a targeted plan', t => {
+  const f=fixture(t);
+  f.git('init','-q');
+  const cli=resolve('bin/agentfast.js');
+  const run=()=>spawnSync(process.execPath,[cli,'check','--json','--fail-on-full'],{cwd:f.root,encoding:'utf8'});
+  assert.equal(run().status,1);
+  f.commit();
+  f.git('checkout','-qb','other');
+  f.put('src/x.js','export const x=2;');
+  f.commit();
+  f.git('checkout','-q','-');
+  f.put('src/x.js','export const x=3;');
+  f.commit();
+  assert.throws(()=>f.git('-c','user.name=Test','-c','user.email=test@example.invalid','merge','other'));
+  const p=f.check(2);
+  assert.equal(p.decision.reason,'STRUCTURAL_CHANGE');
+  assert.equal(p.changes[0].status,'unmerged');
+});
+
+test('no color and no overwrites under explicit output options', t => {
+  const f=fixture(t);
+  f.commit();
+  f.put('src/x.js','export const x=2;');
+  const cli=resolve('bin/agentfast.js');
+  const options={cwd:f.root,env:{...process.env,NO_COLOR:'1'},encoding:'utf8'};
+  assert.doesNotMatch(execFileSync(process.execPath,[cli,'check'],options),/\x1b/);
+  const out=join(f.root,'result.json');
+  const write=()=>spawnSync(process.execPath,[cli,'check','--json','--output',out],options);
+  assert.equal(write().status,0);
+  assert.equal(write().status,1);
+});

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyApproval, verifyDistribution, verifyChecks } from '../scripts/release-proof.mjs';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { verifyRelease, verifyApproval, verifyDistribution, verifyChecks } from '../scripts/release-proof.mjs';
+import { mkdtempSync, readFileSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 const sha='a'.repeat(40), parent='b'.repeat(40), digest='c'.repeat(64), version='0.8.0';
@@ -60,4 +61,71 @@ test('gate CLI writes machine outputs and summary without publication',t=>{
   }));
   assert.match(readFileSync(output,'utf8'),new RegExp('^publish='+result.publish));
   assert.match(readFileSync(summary,'utf8'),/AgentFast release gate/);
+});
+
+test('read-only proof checks a real two-commit history against simulated GitHub and registry APIs', async t=>{
+  const root=mkdtempSync(join(tmpdir(),'af-proof-'));
+  const original=process.cwd();
+  const env=process.env;
+  const fetchOriginal=globalThis.fetch;
+  t.after(()=>{
+    globalThis.fetch=fetchOriginal;
+    process.env=env;
+    process.chdir(original);
+    rmSync(root,{recursive:true,force:true});
+  });
+  process.chdir(root);
+  const git=(...args)=>execFileSync('git',args,{encoding:'utf8',stdio:'pipe'}).trim();
+  const commit=()=>{
+    git('add','.');
+    git('-c','user.name=Test','-c','user.email=test@example.invalid','commit','-qm','candidate');
+    return git('rev-parse','HEAD');
+  };
+  git('init','-q');
+  mkdirSync('config');
+  mkdirSync('.github');
+  const put=(path,data)=>writeFileSync(path,JSON.stringify(data));
+  const path='config/release-calendar.json';
+  put('package.json',approval.pkg);
+  put('package-lock.json',approval.lock);
+  put('.github/RELEASE_NOTES_v'+version+'.md','approved');
+  const historical={...plan,targetAt:'2020-01-01T00:00:00Z'};
+  put(path,{...before,milestones:[historical]});
+  const approvedFor=commit();
+  put(path,{...before,milestones:[{...historical,status:'approved',approvedFor}]});
+  const head=commit();
+  writeFileSync('package.tgz','synthetic');
+  const hash=createHash('sha256').update('synthetic').digest('hex');
+  process.env={...env,MODE:'github',VERSION:version,GITHUB_SHA:head,GITHUB_REF:'refs/heads/main',
+    GITHUB_REPOSITORY:'Brinkhagen/agentfast',GH_TOKEN:'fixture',GITHUB_OUTPUT:'output',ARCHIVE:'package.tgz'};
+  let published=false, outage=false;
+  globalThis.fetch=async (url,options)=>{
+    assert.equal(options.method,undefined);
+    const ok=value=>Response.json(value);
+    const missing=()=>Response.json({error:'not found'},{status:404});
+    if (url.startsWith('https://registry.npmjs.org/')) {
+      assert.equal(options.headers,undefined);
+      return missing();
+    }
+    assert.ok(url.startsWith('https://api.github.com/repos/Brinkhagen/agentfast/'));
+    if (url.includes('/actions/runs?')) return ok({total_count:checks.length,
+      workflow_runs:checks.map(run=>({...run,head_sha:head}))});
+    if (url.includes('/releases/tags/')) {
+      if (outage) return new Response(null,{status:503});
+      return published ? ok({...release,assets:[{...release.assets[0],digest:'sha256:'+hash}]}) : missing();
+    }
+    if (url.includes('/git/ref/tags/') && !published) return missing();
+    return ok({object:{type:'commit',sha:head}});
+  };
+  await verifyRelease();
+  assert.ok(readFileSync('output','utf8').includes('digest='+hash));
+  outage=true;
+  await assert.rejects(verifyRelease(),/503/);
+  outage=false;
+  published=true;
+  await assert.rejects(verifyRelease(),/release exists/);
+  process.env.MODE='npm';
+  await verifyRelease();
+  writeFileSync('package.tgz','changed');
+  await assert.rejects(verifyRelease(),/digest mismatch/);
 });

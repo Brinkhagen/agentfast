@@ -58,11 +58,13 @@ The regular output `decision.mode`, `decision.reason` and `affectedTests` are un
 - If TypeScript is not installed locally, the field has `status: "unavailable"`. AgentFast continues with its established file-level recommendations. There is **no required runtime dependency** for normal operation.
 - No network requests, no API keys, no source upload, no automatic test execution.
 
+The declaration pass accepts up to 128 eligible changes. Current and historical scripts are limited to 512 KiB each. The consumer scan stops above 1,024 scripts or 12,000 import edges and exposes up to 30 diagnostics.
+
 ## Implementation and validation
 
 The implementation uses TypeScript's `createSourceFile` AST parser, comparing export declaration source text between the chosen Git base and current files. It deliberately does **not** feed these hints into the selected-test calculation.
 
-A dedicated [GitHub Actions workflow](../.github/workflows/symbols.yml) installs a pinned TypeScript compiler for tests and verifies the AST preview independently on Node.js 20 and 22. Normal Linux/macOS/Windows CI continues to run without a mandatory TypeScript dependency.
+A dedicated [GitHub Actions workflow](../.github/workflows/symbols.yml) installs a pinned TypeScript compiler for tests and verifies the AST preview independently on Node.js 20, 22, 24 and 26. Normal Linux/macOS/Windows CI continues to run without a mandatory TypeScript dependency.
 
 **Full protected CI is still required before merging or releasing.** For any symbol-based test narrowing, the [RFC](SYMBOL-IMPACT-RFC.md) defines additional correctness gates.
 

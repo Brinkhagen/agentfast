@@ -75,8 +75,18 @@ test('CLI exit code 2 for full',t=>{
 test('symlink scan stays within repo',t=>{
  const root=fixture(t,demo),other=mkdtempSync(join(tmpdir(),'agentfast-outside-'));
  t.after(()=>rmSync(other,{recursive:true,force:true}));write(other,'secret.js','const secret=true;');
- try{symlinkSync(other,join(root,'external'),'dir');}catch(e){if(process.platform==='win32'&&e.code==='EPERM'){t.skip();return;}throw e;}
- assert.ok(!discover(root).files.some(x=>x.includes('secret')));
+ try {
+   symlinkSync(other,join(root,'external'),'dir');
+ } catch (error) {
+   if (process.platform !== 'win32' || error.code !== 'EPERM') throw error;
+   t.diagnostic('Native directory symlinks unavailable, exercising Windows junction instead');
+   symlinkSync(other,join(root,'external'),'junction');
+ }
+ const inventory = discover(root);
+ assert.ok(!inventory.files.some(x=>x.includes('secret')));
+ assert.ok(inventory.diagnostics.some(x=>x.path==='external'));
+ write(root,'src/math.js','export const x=42;');
+ assert.equal(analyze(root).decision.reason,'INCOMPLETE_DEPENDENCY_GRAPH');
 });
 
 

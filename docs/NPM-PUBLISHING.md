@@ -1,56 +1,41 @@
-# Publishing AgentFast to npm safely
+# npm publishing runbook
 
-AgentFast has official versioned, tested [GitHub Releases](https://github.com/Brinkhagen/agentfast/releases). **Being available on GitHub does not mean it is published on npm.**
+**Pending.** Public lookup of `@brinkhagen/agentfast` returned E404 on 17 December 2026. A successful dry run cannot demonstrate scope ownership, registry availability or a valid OIDC configuration. Keep [#13](https://github.com/Brinkhagen/agentfast/issues/13) open until live evidence is available.
 
-The workflow [`publish-npm.yml`](../.github/workflows/publish-npm.yml) is **manual only** and intentionally requires a trusted-publisher link between the npm package and this exact GitHub repository. It does not store or request npm access tokens.
+## Operator prerequisites
 
-## Step 1 — first publication (npm account owner)
+1. Verify ownership of the exact npm scope and package, 2FA and recovery access with the legitimate owner. Do not send credentials to an agent or store a publishing token in this repository.
+2. Enforce required reviews on main, restrict tag changes and configure the GitHub environments `github-release` and `npm-production` for main only with required independent reviewers. An environment name in YAML does not enforce approval by itself. Verify protection using the repository settings.
+3. Use a candidate prepared by the [release process](RELEASE.md). The new proof requires an approval-only commit, five successful main push workflows and a stable GitHub release. Earlier tags, including v0.7.0, lack this evidence. Do not recreate historical tags.
+4. Keep publication separate from PR checks and the daily scheduler. Never promote an unapproved version to test credentials.
 
-An npm account that **owns the `@brinkhagen` scope** must perform the initial package publication. The GitHub integration cannot authenticate as the npm scope owner, and the trusted publisher generally cannot be configured before the npm package exists.
+## Rehearsal
 
-1. Log in to [npmjs.com](https://www.npmjs.com/) and verify the account owns `@brinkhagen` (individual username or organization scope). If someone else owns that scope, choose a legitimately owned scope instead; do not impersonate it.
-2. From a trusted checkout of a verified GitHub release tag (for example `v0.4.0`), check `git status`, `npm ci`, `npm run verify`, and `npm pack --dry-run`.
-3. Run `npm login` interactively and finish the account's required 2FA.
-4. Run `npm publish --access public` for the **first release version not already present on npm**. npm versions are immutable: do not retry a published version.
-5. Verify the public package page. A first publication is a privileged account action and cannot be completed from an unrelated GitHub app connection.
+From a clean checkout with Node 24.18.0, npm 11.16.0 and Git, use a new empty directory outside the checkout for the tarball.
 
-The package name is `@brinkhagen/agentfast`, and `package.json` already declares `publishConfig.access=public`.
+```sh
+npm ci --ignore-scripts
+npm run verify
+node --test tests/release-gate.test.js tests/release-proof.test.js
+node scripts/release-gate.mjs
+node scripts/package-smoke.mjs /path/to/empty-directory
+npm publish /path/to/verified.tgz --ignore-scripts --access public --dry-run
+```
 
-## Step 2 — configure trusted publishing
+Replace the archive placeholder with the generated file. The smoke check compares the 16 allowed paths and package metadata, installs offline into a temporary consumer and checks the binary, help, doctor, all decision modes and invalid-base handling. The development version remains 0.7.0 and may contain different bytes from the historical release. Never distribute it as a replacement.
 
-On the npm package page: **Settings → Trusted publishing → Add trusted publisher → GitHub Actions**.
+## Initial publication
 
-- GitHub owner: `Brinkhagen`
-- GitHub repository: `agentfast`
-- Workflow filename: `publish-npm.yml`
-- GitHub environment name: leave blank (the workflow does not use one)
-- Allowed actions: explicitly enable **npm publish** if the npm UI offers a choice (some accounts default to stage-only)
+The authorized scope owner must confirm the currently available bootstrap route on npm. If interactive publication is necessary, independently verify the approved GitHub archive against its SHA-256 and the candidate commit, check the exact version is absent and authenticate interactively with 2FA. Publish the exact reviewed tarball with lifecycle scripts disabled and public access only after explicit authorization. Stop on any unexpected registry response. Never regenerate a package from a moving branch or retry a version that may already exist.
 
-See the [official npm trusted publisher documentation](https://docs.npmjs.com/trusted-publishers/) for current controls, OIDC details and initial-configuration expiry.
+## Subsequent manual releases
 
-## Step 3 — publish future versions with provenance
+Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for GitHub owner `Brinkhagen`, repository `agentfast`, workflow `publish-npm.yml` and environment `npm-production`. This workflow requires explicit direct publish permission. A stage-only configuration requires a different, reviewed workflow. Verify the registration is still valid immediately before use.
 
-After the trusted publisher is configured and verified:
+1. Dispatch [Publish npm](../.github/workflows/publish-npm.yml) from main with the approved version, without a leading v. The read-only job verifies the tag, release, approval parent, workflow history and absence of the version. It reconstructs the package with scripts disabled and compares its bytes with the downloaded archive.
+2. The environment reviewer checks the version, original tag SHA, run SHA, digest and evidence before approval. The isolated OIDC job has no project checkout or dependency installation. It rechecks the tag, main and asset digest, publishes the transferred archive with provenance and compares the registry SHA-512 integrity.
+3. Record the public URL, exact version, dist-tag, integrity, attestation and clean installation. Check the provenance references the expected workflow run. Retain the release commit and the separate dispatch SHA in the release record. Never claim provenance on a manual bootstrap without evidence.
 
-1. Merge a reviewed version bump with full CI and CodeQL.
-2. Wait until the GitHub Release exists and its tagged commit has passed verification.
-3. Open GitHub Actions → **Publish npm (manual, trusted publisher)** → **Run workflow**.
-4. Enter the **existing GitHub release version** (without the leading `v`, for example `0.5.0`).
-5. Confirm a successful workflow and that `npm view @brinkhagen/agentfast version` shows the expected value.
+## Recovery
 
-This workflow checks out exactly the published GitHub tag, verifies package and lockfile versions, runs `npm ci`, all tests, the reproducible demo and package dry-run, then uses npm's OIDC publishing with provenance. It cannot publish unless the npm account has authorized that exact workflow. npm does not allow a version to be overwritten.
-
-## Troubleshooting
-
-- **404 or missing package:** It may not exist in npm, or the scope may not be owned by the publisher.
-- **403 / OIDC authorization error:** Configure the exact npm trusted publisher and allow direct publishing.
-- **Version already exists:** Choose a newer reviewed release version. Do not mutate an immutable npm version.
-- **GitHub Release exists but npm does not:** The two publishing pipelines are independent.
-
-Until an npm page and an actual successful publish are verified, say **"npm publication pending"**, not "published".
-
-## v0.7.0 publishing preflight
-
-The manual workflow is updated to `actions/checkout@v7`, `actions/setup-node@v7` with Node.js 24, and `package-manager-cache: false`. It now checks the npm registry for an already-published immutable version before attempting OIDC publication; non-404 registry errors stop the workflow.
-
-**The connected GitHub account is not an npm login.** A legitimately authorized owner must finish registration, scope ownership, first publication and trusted-publisher configuration directly on npmjs.com. npm defaults new trusted publishers to stage permission; explicitly allow `npm publish` if using this workflow. New unvalidated trusted-publisher configurations expire after two days, so set them up only when ready to publish. Never share credentials or store long-lived publication tokens here.
+If a post-publication check fails, query the exact version and integrity before taking any action. Suspend further dispatches. Distinguish delayed indexing from unexpected bytes. Preserve logs, disable compromised publisher access if suspected and follow [SECURITY.md](../SECURITY.md) for private reporting. The authorized owner can deprecate the affected version with an upgrade notice and restore a verified prior dist-tag if one exists. Pin consumers to the last verified version or GitHub archive. Ship a corrected new version through the same review process. Never overwrite the original tag, archive or version.

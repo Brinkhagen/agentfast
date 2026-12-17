@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 const [before, after, output] = process.argv.slice(2);
 if (!before || !after || !output) throw Error('Expected baseline CLI, candidate CLI and output file');
 const builds = [before, after].map(file => resolve(file));
+const preview = process.argv[5] === '--preview';
 const root = mkdtempSync(join(tmpdir(), 'af-scale-'));
 const hook = join(root, 'measure.cjs');
 const rss = join(root, 'rss.txt');
@@ -29,7 +30,7 @@ try {
     put('README.md','initial\n');
     git('add','.');
     git('-c','user.name=Test','-c','user.email=test@example.invalid','commit','-qm','baseline');
-    for (const kind of ['clean','docs','source']) {
+    for (const kind of preview ? ['source'] : ['clean','docs','source']) {
       if (kind === 'docs') put('README.md','changed\n');
       if (kind === 'source') {
         put('README.md','initial\n');
@@ -38,13 +39,19 @@ try {
       for (let i = 0; i <= iterations; i++) {
         for (const build of i % 2 ? [0,1] : [1,0]) {
           const start = performance.now();
-          const raw = execFileSync(process.execPath, ['--require',hook,builds[build],'check','--json'], {
+          const raw = execFileSync(process.execPath, ['--require',hook,builds[build],'check','--json',...(preview ? ['--symbol-impact'] : [])], {
             cwd: root, env: {...process.env, AF_RSS:rss}, timeout: 60000, encoding:'utf8'
           });
           const ms = performance.now() - start;
           const plan = JSON.parse(raw);
           assert.equal(plan.decision.reason, {clean:'NO_CHANGES',docs:'DOCUMENTATION_ONLY',source:'AFFECTED_TESTS_FOUND'}[kind]);
           assert.deepEqual(plan.affectedTests, kind === 'source' ? ['x.test.js'] : []);
+          if (preview) {
+            assert.equal(plan.symbolImpact.status,'preview');
+            const consumers = plan.symbolImpact.consumerPreview;
+            if (size > 1024) assert.equal(consumers.status,'inconclusive');
+            else assert.ok(consumers.candidates[0].possibleTests.includes('x.test.js'));
+          }
           if (i) samples.push({ size, kind, build, ms, peakKiB:Number(readFileSync(rss,'utf8')) });
         }
       }
@@ -56,7 +63,7 @@ try {
       }
     }
   }
-  writeFileSync(output, JSON.stringify({node:process.version,platform:process.platform,iterations,samples}, null, 2)+'\n',{flag:'wx'});
+  writeFileSync(output, JSON.stringify({node:process.version,platform:process.platform,preview,iterations,samples}, null, 2)+'\n',{flag:'wx'});
 } finally {
   rmSync(root,{recursive:true,force:true});
 }

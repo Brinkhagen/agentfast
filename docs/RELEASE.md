@@ -16,16 +16,16 @@ AgentFast uses a public, auditable release calendar. Each milestone is a target,
 
 These dates are provisional. A version will be delayed or omitted if it is not ready. Security fixes may be prepared for an earlier reviewed release window. Never publish an empty update to create the appearance of activity.
 
-The single source of truth is [config/release-calendar.json](../config/release-calendar.json). The GitHub Actions scheduler wakes daily at **10:37 UTC**, which is **11:37 CET** on the listed winter target dates; the ten-to-thirty-minute margin helps with GitHub's best-effort scheduling. Actual publication time can be delayed; the calendar gate will not publish before the target UTC instant.
+The single source of truth is [config/release-calendar.json](../config/release-calendar.json). The GitHub Actions scheduler wakes daily at **10:37 UTC**, which is **11:37 CET** on the listed winter target dates; the seven-minute margin allows for best-effort scheduling. Actual publication time can be delayed; the calendar gate will not publish before the target UTC instant.
 
 ## How to prepare and approve a release
 
 1. Implement the planned behavior with focused, realistic regression tests. Keep the current working release downloadable.
-2. Conduct code review, full Node.js 20/22 CI on Linux/macOS/Windows, CodeQL, optional TypeScript AST tests where appropriate, and benchmark or comparison checks when changed.
+2. Require CI on Linux, Windows and macOS for Node 20 (legacy), 22, 24 and 26, plus package installs, CodeQL, the parser matrix, microbenchmark and Vitest comparison. Configure protected main, tags and environments as described in the [operator prerequisites](NPM-PUBLISHING.md#operator-prerequisites).
 3. Verify documentation, compatibility, security and real external evidence. In particular, the proposed v1.0.0 milestone requires real independent beta reports and no unaddressed high-severity correctness regressions; **do not claim symbol-accurate test exclusion** without verified recall and supported resolution.
 4. Create a reviewed version-bump PR updating package.json, package-lock.json, CHANGELOG.md, README.md and a nonempty .github/RELEASE_NOTES_vX.Y.Z.md. Preserve old release tags and downloads.
-5. In a separate reviewable approval step, change **only the ready version** from "planned" to "approved" in the JSON calendar. Never approve two versions at once. This is explicit publication authorization.
-6. The scheduled workflow (or manual "Run workflow") will first verify the UTC target time, exact source and lockfile version, notes, the current main SHA, and successful **push-triggered CI and CodeQL for that exact SHA**. It reruns the test suite and package dry-run before publishing.
+5. Obtain the reviewed main commit SHA after the candidate lands. In a separate PR change only that calendar entry from `planned` to `approved` and set `approvedFor` to that exact 40-character parent SHA. Keep all other values unchanged. No other file may change. The approval commit must have the candidate as its first parent. A subsequent main change requires renewed review. Restore planned status and remove the obsolete binding before preparing another approval.
+6. On the approval commit, wait for the five push workflows in [release-proof.mjs](../scripts/release-proof.mjs). The [scheduled workflow](../.github/workflows/release.yml) checks the due date and versions, runs tests, packs and smoke-tests the archive without write access. The protected `github-release` job rechecks the evidence and digest before creating or verifying a lightweight tag on the same commit. It never replaces an existing release. If a tag exists without a release, confirm its SHA before retrying.
 7. Once published, mark its calendar status "released" with the actual GitHub publication timestamp, and move on to the next milestone. Already-published immutable releases are never rewritten.
 
 **Manual workflow dispatch cannot bypass approval or the release date.** A genuinely urgent patch can be proposed with an earlier target timestamp in a reviewed PR and then dispatched after the required checks pass. GitHub can delay scheduled runs; this is not a time-precise delivery service. For GitHub scheduled workflows in inactive public repositories, the schedule may be disabled after 60 days of inactivity: maintainers should check the Actions status before relying on a release window.
@@ -45,7 +45,7 @@ Publishing a GitHub Release does **not** publish to npm. The initial npm package
 | Documentation | Changelog, examples, support status and known limitations updated |
 | Evidence | Benchmarks and beta results are real, reproducible and clearly qualified |
 | Distribution | Versioned package archive exists; npm is only claimed if registry verifies it |
-| Approval | Maintainer explicitly changes the calendar status to approved in a reviewed PR |
+| Approval | Reviewed calendar-only approval binds the parent SHA and the protected environment reviewer confirms the candidate |
 
 ## History and trust
 
