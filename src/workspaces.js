@@ -92,10 +92,9 @@ function entryForSubpath(manifest, subpath) {
     return typeof resolved === 'string' ? resolved : null;
   }
   if (subpath) return null;
-  for (const key of ['source', 'module', 'main']) {
-    if (typeof manifest[key] === 'string') return manifest[key];
-  }
-  return null;
+  // A bundler and Node can select different entry fields.
+  const entries = new Set(['source', 'module', 'main'].map(key => manifest[key]).filter(value => value != null));
+  return entries.size === 1 ? [...entries][0] : null;
 }
 
 /**
@@ -107,7 +106,11 @@ export function loadWorkspaces(root, files) {
   const diagnostics = [];
   const known = new Map();
   try {
-    const rootPatterns = fileSet.has('package.json') ? declaredPatterns(readManifest(root, 'package.json')) : [];
+    const manifest = fileSet.has('package.json') ? readManifest(root, 'package.json') : {};
+    const rootPatterns = declaredPatterns(manifest);
+    // Node package self-references are local edges when exports are declared.
+    if (typeof manifest.name === 'string' && manifest.name && manifest.exports != null)
+      known.set(manifest.name, { dir: '', manifest });
     const hasPnpm = fileSet.has('pnpm-workspace.yaml');
     const pnpm = hasPnpm ? pnpmPatterns(root) : [];
     if (hasPnpm && rootPatterns.length) {
@@ -148,7 +151,7 @@ export function loadWorkspaces(root, files) {
       const safe = safePath(entry);
       if (!safe) return { kind: 'unknown', reason: 'workspace export escapes package: ' + spec };
       const path = posix.normalize(posix.join(pkg.dir, safe));
-      if (path !== pkg.dir && !path.startsWith(pkg.dir + '/')) return { kind: 'unknown', reason: 'workspace export escapes package: ' + spec };
+      if (pkg.dir && path !== pkg.dir && !path.startsWith(pkg.dir + '/')) return { kind: 'unknown', reason: 'workspace export escapes package: ' + spec };
       const found = targets(path, fileSet);
       if (found.length === 1) return { kind: 'resolved', path: found[0] };
       return { kind: 'unknown', reason: (found.length ? 'ambiguous' : 'missing') + ' workspace source target: ' + spec };

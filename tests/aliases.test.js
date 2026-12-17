@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { selectPlan } from '../src/analyze.js';
+import { loadParser } from '../src/symbols.js';
 import { loadAliases } from '../src/aliases.js';
 
 const sample = {
@@ -122,4 +123,24 @@ test('explicit root baseUrl cannot hide a local bare import behind an external p
     'tests/second.test.ts': "import 'math';"
   });
   assert.equal(plan(root).decision.reason,'INCOMPLETE_DEPENDENCY_GRAPH');
+});
+
+test('TypeScript wildcard precedence uses the longest prefix before the star', t => {
+  const paths = { '@/*-long':['fallback/*'], '@/ui/*':['src/*'] };
+  const root = fixture(t, {
+    'tsconfig.json':config(paths),
+    'src/math-long.ts':'export const x=1;',
+    'fallback/ui/math.ts':'export const x=2;',
+    'tests/math.test.ts':"import '@/ui/math-long';",
+    'direct.test.ts':"import './src/math-long';"
+  });
+  const ts = loadParser(root);
+  if (ts) {
+    const {resolvedModule} = ts.resolveModuleName('@/ui/math-long',join(root,'tests/math.test.ts'),
+      {paths,baseUrl:root,moduleResolution:ts.ModuleResolutionKind.Node10},ts.sys);
+    assert.equal(join(resolvedModule.resolvedFileName), join(root,'src/math-long.ts'));
+  }
+  const p = plan(root,'src/math-long.ts');
+  assert.deepEqual(p.affectedTests,['direct.test.ts','tests/math.test.ts']);
+  assert.equal(p.decision.mode,'targeted');
 });

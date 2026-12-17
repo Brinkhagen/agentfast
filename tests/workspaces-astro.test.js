@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { realpathSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { selectPlan, classify } from '../src/analyze.js';
@@ -242,4 +243,39 @@ test('pnpm changed workspace config retains full verification', t => {
     'pnpm-workspace.yaml': "packages:\n  - packages/*\n  - apps/*\n"
   });
   assert.equal(plan(root, 'pnpm-workspace.yaml').decision.mode, 'full');
+});
+
+test('root package self-reference and direct import both reach the changed source', t => {
+  const root = fixture(t, {
+    'package.json': JSON.stringify({name:'@fixture/math', exports:{'./add':'./src/add.cjs'}}),
+    'src/add.cjs':'module.exports = 2;',
+    'a.test.cjs':"require('./src/add.cjs');",
+    'b.test.cjs':"require('@fixture/math/add');"
+  });
+  const expected = createRequire(join(root,'b.test.cjs')).resolve('@fixture/math/add');
+  assert.equal(realpathSync.native(expected), realpathSync.native(join(root,'src/add.cjs')));
+  const p = plan(root,'src/add.cjs');
+  assert.equal(p.decision.mode,'targeted');
+  assert.deepEqual(p.affectedTests,['a.test.cjs','b.test.cjs']);
+});
+
+test('unsupported root self-reference cannot be treated as an external package', t => {
+  const root = fixture(t, {
+    'package.json': JSON.stringify({name:'math-fixture', exports:{'.':{require:'./x.cjs'}}}),
+    'x.cjs':'module.exports = 2;',
+    'a.test.cjs':"require('./x.cjs');",
+    'b.test.cjs':"require('math-fixture');"
+  });
+  assert.equal(plan(root,'x.cjs').decision.reason,'INCOMPLETE_DEPENDENCY_GRAPH');
+});
+
+test('different workspace main and source files require independent resolution', t => {
+  const root = fixture(t, {
+    ...mono,
+    'packages/ui/package.json':JSON.stringify({name:'@example/ui',source:'./src/button.tsx',main:'./src/card.tsx'}),
+    'direct.test.ts':"import './packages/ui/src/card.tsx';"
+  });
+  const p = plan(root,'packages/ui/src/card.tsx');
+  assert.equal(p.decision.reason,'INCOMPLETE_DEPENDENCY_GRAPH');
+  assert.ok(p.diagnostics.some(d=>d.path==='apps/web/src/App.tsx'));
 });

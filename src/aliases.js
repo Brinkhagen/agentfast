@@ -85,7 +85,9 @@ export function loadAliases(root) {
         if (!opts.paths || typeof opts.paths !== 'object' || Array.isArray(opts.paths)) throw new Error('invalid paths');
         rules = Object.entries(opts.paths).map(([key, values]) => {
           if (!key || wildcardCount(key) > 1 || key.includes('\\') || !Array.isArray(values) || values.length === 0 || values.some(v => typeof v !== 'string' || !v || wildcardCount(v) > wildcardCount(key) || v.includes('\\'))) throw new Error('unsupported path alias configuration');
-          return { key, values, specificity: key.length - wildcardCount(key) };
+          // An exact key wins. Wildcards are ranked by prefix length only.
+          const prefix = key.indexOf('*');
+          return { key, values, specificity: prefix < 0 ? Infinity : prefix };
         });
       }
     } catch (error) {
@@ -97,9 +99,9 @@ export function loadAliases(root) {
     diagnostics,
     resolve(spec, lookup) {
       const matches = rules.map(rule => ({ rule, part: matchKey(rule.key, spec) })).filter(r => r.part !== null)
-        .sort((a,b) => Number(!a.rule.key.includes('*')) - Number(!b.rule.key.includes('*')) || a.rule.specificity - b.rule.specificity).reverse();
+        .sort((a,b) => b.rule.specificity - a.rule.specificity);
       if (!matches.length) return ALIAS_LIKE.test(spec) || (explicitBase && targets(posix.join(baseUrl, spec), lookup).length) ? { kind: 'unknown', reason: 'unresolved alias import: ' + spec } : { kind: 'external' };
-      const mostSpecific = matches.filter(m => m.rule.specificity === matches[0].rule.specificity && m.rule.key.includes('*') === matches[0].rule.key.includes('*'));
+      const mostSpecific = matches.filter(m => m.rule.specificity === matches[0].rule.specificity);
       if (mostSpecific.length !== 1) return { kind: 'unknown', reason: 'ambiguous alias mapping: ' + spec };
       const {rule, part} = mostSpecific[0];
       const resolved = new Set();

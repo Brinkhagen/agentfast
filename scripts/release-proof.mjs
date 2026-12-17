@@ -10,7 +10,20 @@ import { evaluateCalendar } from './release-gate.mjs';
 const repository = 'Brinkhagen/agentfast';
 const packageName = '@brinkhagen/agentfast';
 const calendarPath = 'config/release-calendar.json';
-const workflows = ['ci.yml', 'codeql.yml', 'symbols.yml', 'benchmarks.yml', 'vitest-comparison.yml'];
+// Check individual job results as well as workflow summaries. A workflow
+// can succeed with a skipped job or a reduced verification matrix.
+const nodes = [20, 22, 24, 26];
+const platforms = ['ubuntu-latest', 'windows-latest', 'macos-latest'];
+const requiredJobs = {
+  'ci.yml': platforms.flatMap(os => [
+    ...nodes.map(node => 'Node ' + node + ' / ' + os), 'package (' + os + ')'
+  ]),
+  'codeql.yml': ['analyze'],
+  'symbols.yml': nodes.map(node => 'TypeScript AST preview (Node ' + node + ')'),
+  'benchmarks.yml': ['Synthetic fixtures / Node 22'],
+  'vitest-comparison.yml': ['ubuntu-latest', 'windows-latest'].map(os =>
+    'Native Vitest changed vs AgentFast advisory (' + os + ')')
+};
 const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const shaPattern = /^[0-9a-f]{40}$/;
 const git = (...args) => execFileSync('git', args, {encoding:'utf8',timeout:15000}).trim();
@@ -40,11 +53,25 @@ export function verifyApproval({ parent, before, calendar, files, version, pkg, 
 
 export function verifyChecks(sha, runs) {
   assert.match(sha,shaPattern);
-  for (const file of workflows) {
+  return Object.keys(requiredJobs).map(file => {
     const run = runs.filter(r=>r.path === '.github/workflows/'+file && r.head_sha === sha &&
       r.event === 'push' && r.head_branch === 'main').sort((a,b)=>b.id-a.id)[0];
     assert.ok(run?.status === 'completed' && run.conclusion === 'success', 'Missing successful main push: '+file);
+    assert.ok(Number.isSafeInteger(run.id), 'invalid workflow id');
+    return { file, id: run.id };
+  });
+}
+
+export function verifyJobs(sha, {file, id}, {jobs, total_count: total}) {
+  assert.ok(Array.isArray(jobs) && total === jobs.length && total <= 100, 'incomplete job history');
+  const passed = new Set();
+  for (const job of jobs) {
+    assert.ok(job.run_id === id && job.head_sha === sha && job.status === 'completed' &&
+      job.conclusion === 'success', 'unverified job in ' + file);
+    assert.ok(!passed.has(job.name), 'duplicate job in ' + file);
+    passed.add(job.name);
   }
+  for (const name of requiredJobs[file]) assert.ok(passed.has(name), 'missing required job ' + name);
 }
 
 export function verifyDistribution({ mode, sha, version, main, tag, release, digest, registryStatus }) {
@@ -118,8 +145,12 @@ export async function verifyRelease() {
     files:git('diff','--name-only',parent,sha,'--').split('\n'), pkg:readAt(sha,'package.json'),
     lock:readAt(sha,'package-lock.json'), notes:git('show',sha+':.github/RELEASE_NOTES_v'+version+'.md') });
   const result = await github('actions/runs?event=push&head_sha='+sha+'&per_page=100');
-  assert.ok(result.total_count<=100,'refuse incomplete workflow history');
-  verifyChecks(sha,result.workflow_runs);
+  assert.ok(result.total_count <= 100 && result.total_count === result.workflow_runs.length,
+    'refuse incomplete workflow history');
+  for (const run of verifyChecks(sha,result.workflow_runs)) {
+    const jobs = await github('actions/runs/' + run.id + '/jobs?filter=latest&per_page=100');
+    verifyJobs(sha, run, jobs);
+  }
   const release = await github('releases/tags/v'+version, true);
   let registryStatus;
   if (mode === 'npm') {

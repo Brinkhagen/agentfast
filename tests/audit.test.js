@@ -185,3 +185,13 @@ test('no color and no overwrites under explicit output options', t => {
   assert.equal(write().status,0);
   assert.equal(write().status,1);
 });
+
+for (const statement of ["const load = require; load('./src/x.js');", "import.meta['glob']('./src/*.js');",
+  "export * from './src/missing.js';"]) {
+  test('unresolved second consumer broadens the plan for ' + statement,t=>{
+    const f = fixture(t,{...base,'b.test.js':statement});
+    const p = f.plan('src/x.js');
+    assert.equal(p.decision.reason,'INCOMPLETE_DEPENDENCY_GRAPH');
+    assert.ok(p.diagnostics.some(d=>d.path==='b.test.js'));
+  });
+}
