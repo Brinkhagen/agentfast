@@ -28,8 +28,8 @@ Use Git with porcelain v2 support and a committed baseline. `--base` accepts a s
 
 | Area | Supported | Broader verification or limitation |
 | --- | --- | --- |
-| Imports | Compact, multiline, side-effect and named imports, re-exports, literal import() and require() | Computed calls, glob imports and unresolved local targets broaden the plan. The tokenizer cannot prove JS syntax or model every template, regular expression, JSX or transformation. |
-| Paths | Unique relative files, index files, JS-to-TS substitutions, simple root aliases, exact workspace exports | Nested configuration, ambiguous candidates, unsupported workspace grammar and unreadable directories require review. Unknown bare names can be external packages or project-specific aliases. |
+| Imports | Compact, multiline, side-effect and named imports, re-exports, literal import() and require() | Captured require references, computed calls, computed import.meta properties, glob imports and unresolved local targets broaden the plan. The tokenizer cannot prove JS syntax or model every template, regular expression, JSX or transformation. |
+| Paths | Unique relative files, index files, JS-to-TS substitutions, simple root aliases (exact keys, then longest wildcard prefix), exact workspace and root self-reference exports | Nested configuration, conflicting source/module/main entries, ambiguous candidates, unsupported workspace grammar and unreadable directories require review. Unknown bare names can be external packages or project-specific aliases. |
 | Files | JS, JSX, TS, TSX, MJS, CJS, MTS, CTS and supported Astro regions | No general bundler, framework or runtime analysis. MDX is outside passive documentation. |
 | Tests | Conventional .test or .spec scripts and scripts inside `__tests__` | Unconfirmed scripts in test or tests directories and skipped tracked scripts broaden the plan. Runner-specific discovery can differ. |
 

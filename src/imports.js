@@ -82,10 +82,12 @@ export function importSpecifiers(text, problem) {
       continue;
     }
     if (keyword === 'require') {
-      if (tokens[j] === '.' || tokens[j] === '[') problem('unsupported require expression');
+      // A captured require can be called under another name.
+      problem('unsupported require expression');
       continue;
     }
     if (keyword === 'import' && tokens[j] === '.') {
+      if (tokens[j + 2] === '[') problem('computed import.meta property');
       if (tokens[j + 2] === '.' && String(tokens[j + 3]).startsWith('glob'))
         problem('import.meta.glob');
       continue;
