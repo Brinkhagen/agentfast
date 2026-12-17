@@ -58,12 +58,12 @@ AgentFast is a public experimental beta focused on explainable, risk-aware test 
 
 ## Road to v1.0.0 — planned, not shipped
 
-Future dates are public **engineering targets**, not claims that the code already exists. The [release calendar and complete quality gates](RELEASE.md) determine when each milestone is eligible.
+Dates are public **engineering targets**, not claims that the code already exists. The [release calendar and complete quality gates](RELEASE.md) determine when each milestone is eligible.
 
 | Target (Berlin) | Milestone | Intended focus | Gate |
 | --- | --- | --- | --- |
-| 27 Nov 2026 | **v0.7.1 — Quality & Polish** | Optional bugfixes, CLI UX, verified regressions | Only if concrete fixes exist |
-| 11 Dec 2026 | **v0.8.0 — Deep Analysis** | Better dependency edge diagnostics, JS/TS import coverage, unknown-edge safety | Proven test fixtures and CI |
+| 27 Nov 2026 | **v0.7.1 — Quality & Polish** | Optional bugfixes, CLI UX, verified regressions (past target; not shipped) | Only if concrete fixes exist |
+| 11 Dec 2026 | **v0.8.0 — Deep Analysis** | Better dependency edge diagnostics, JS/TS import coverage, unknown-edge safety (past target; not shipped) | Proven test fixtures and CI |
 | 8 Jan 2027 | **v0.9.0 — Stability Candidate** | Compatibility review, integration examples, external beta evidence | Safety, reproducibility, clear limitations |
 | 5 Feb 2027 | **v1.0.0 — Stable Milestone** | Stable supported surface and documented long-term expectations | Independent beta validation, no unresolved high-risk regressions, explicit review |
 

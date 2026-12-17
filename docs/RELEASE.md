@@ -9,8 +9,8 @@ AgentFast uses a public, auditable release calendar. Each milestone is a target,
 | Target (Europe/Berlin) | Version | Theme | Current state |
 | --- | --- | --- | --- |
 | 19 Nov 2026 | v0.7.0 | AST Evidence | **Released** |
-| 27 Nov 2026 · 11:30 CET | v0.7.1 | Quality & Polish | Planned; **optional patch** |
-| 11 Dec 2026 · 11:30 CET | v0.8.0 | Deep Analysis | Planned |
+| 27 Nov 2026 · 11:30 CET | v0.7.1 | Quality & Polish | Past target; **optional patch not shipped** |
+| 11 Dec 2026 · 11:30 CET | v0.8.0 | Deep Analysis | Past target; not shipped |
 | 8 Jan 2027 · 11:30 CET | v0.9.0 | Stability Candidate | Planned |
 | 5 Feb 2027 · 11:30 CET | v1.0.0 | Stable Milestone | Planned, subject to acceptance |
 

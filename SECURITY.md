@@ -4,8 +4,8 @@
 
 | Version | Security maintenance |
 | --- | --- |
-| 0.1.x | Supported during initial development |
-| Earlier | Not supported |
+| Current pre-1.0 release line (0.7.x) | Best-effort security maintenance during beta |
+| Older releases | Upgrade to the latest reviewed release |
 
 ## Private disclosure
 

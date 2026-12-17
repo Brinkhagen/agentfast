@@ -1,6 +1,6 @@
 # GitHub discovery and repository positioning
 
-**Project:** [AgentFast](https://github.com/Brinkhagen/agentfast) · **Publisher:** BRINKHAGEN · **Release:** v0.1.0 public beta
+**Project:** [AgentFast](https://github.com/Brinkhagen/agentfast) · **Publisher:** BRINKHAGEN · **Release:** v0.7.0 public beta
 
 This is the authoritative public-facing metadata and promotion guide for AgentFast. It documents recommendations but **does not apply settings in the GitHub About panel**: the repository owner must change those settings with an administration-capable GitHub client.
 
@@ -36,6 +36,13 @@ This is the authoritative public-facing metadata and promotion guide for AgentFa
 
 AgentFast reads Git changes, performs heuristic JS/TS relative-import analysis, and offers explainable test-scope recommendations. It conservatively recommends full suites for sensitive or unresolved changes. It does **not** execute tests, prove coverage, or replace protected full CI. It does not depend on an API key or a remote model. See the [README](../README.md) and [architecture](ARCHITECTURE.md).
 
+## Search index and distribution
+
+- The [public landing page](index.html) includes a descriptive page title, canonical URL, Open Graph and Twitter metadata, accessible heading structure and SoftwareApplication structured data.
+- The [sitemap](sitemap.xml) lists the homepage and engineering article. The website can be verified and submitted through Google Search Console using a property with the appropriate ownership. Metadata is not a guarantee of indexing or ranking.
+- The npm package metadata is prepared for the next legitimate registry publication. Do not claim registry availability until confirmed.
+- The [cover image](assets/agentfast-cover.jpg) is suitable for GitHub's social sharing preview; uploading it in repository settings is a separate administrative action.
+
 ## Where discoverability comes from
 
 GitHub's searchable Topics are distinct from README keywords. Both matter: the About description and topics help categorize the repo, while the README helps a developer understand it and decide to try it. GitHub Pages can provide a second entry point when explicitly enabled.
@@ -55,6 +62,6 @@ Some settings are outside the connected file-write integration. This file is not
 - [Community launch copy](LAUNCH-KIT.md)
 - [Responsible adoption plan](GROWTH.md)
 - [Maintainer policy](../MAINTAINERS.md)
-- [Release v0.1.0](https://github.com/Brinkhagen/agentfast/releases/tag/v0.1.0)
+- [Release v0.7.0](https://github.com/Brinkhagen/agentfast/releases/tag/v0.7.0)
 
 **Disclaimer:** Independent MIT-licensed project by BRINKHAGEN. Not affiliated with or endorsed by OpenAI, Anthropic, GitHub, Vitest or Jest.
