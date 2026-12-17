@@ -5,6 +5,8 @@ All notable changes to AgentFast are documented here. Keep old release notes and
 ## [Unreleased]
 
 ### In development
+- Track explicit package self-references and rank TypeScript paths by wildcard prefix. Broaden advice for conflicting workspace entries and indirect dependency expressions.
+- Require the complete release job matrix and check public npm installation and signatures in an isolated post-publication job.
 - Preserve staged and structural risks, require evidence per changed source and diagnose ambiguous imports.
 - Add bounded scanning, v1 JSON schema, per-source routes and a locked Vitest regression comparison.
 - Restrict optional TypeScript to the reviewed compiler in a separate trusted CLI install. Project-local parser lookup is removed.

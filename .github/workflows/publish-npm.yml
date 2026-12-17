@@ -65,6 +65,8 @@ jobs:
 
   publish:
     needs: verify
+    outputs:
+      integrity: ${{ steps.upload.outputs.integrity }}
     runs-on: ubuntu-latest
     environment: npm-production
     timeout-minutes: 10
@@ -93,6 +95,7 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" --jq '.assets[] | select(.name | endswith(".tgz")) | .digest')" = "sha256:$DIGEST"
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
       - name: Publish only the verified archive via OIDC
+        id: upload
         env:
           VERSION: ${{ inputs.version }}
           DIGEST: ${{ needs.verify.outputs.digest }}
@@ -103,4 +106,35 @@ jobs:
           echo "$DIGEST  $FILE" | sha256sum --check
           npm publish "./$FILE" --access public --ignore-scripts --provenance --registry=https://registry.npmjs.org
           SRI="sha512-$(openssl dgst -sha512 -binary "$FILE" | openssl base64 -A)"
-          test "$(npm view "@brinkhagen/agentfast@$VERSION" dist.integrity --registry=https://registry.npmjs.org)" = "$SRI"
+          echo "integrity=$SRI" >> "$GITHUB_OUTPUT"
+
+  verify-public-install:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24.18.0'
+          package-manager-cache: false
+      - name: Verify the exact public version in a fresh consumer without publishing permissions
+        env:
+          VERSION: ${{ inputs.version }}
+          EXPECTED_SRI: ${{ needs.publish.outputs.integrity }}
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+        run: |
+          set -euo pipefail
+          test "$(npm --version)" = 11.16.0
+          test -n "$EXPECTED_SRI"
+          cd "$(mktemp -d)"
+          SPEC="@brinkhagen/agentfast@$VERSION"
+          npm view "$SPEC" dist --json | jq -e --arg sri "$EXPECTED_SRI" \
+            '.integrity == $sri and (.attestations.provenance.predicateType | strings | startswith("https://slsa.dev/provenance/"))'
+          echo '{"name":"agentfast-verification","private":true}' > package.json
+          npm install --ignore-scripts --no-fund --no-audit --save-exact "$SPEC"
+          jq -e --arg sri "$EXPECTED_SRI" --arg version "$VERSION" \
+            '.packages["node_modules/@brinkhagen/agentfast"] | .integrity == $sri and .version == $version' package-lock.json
+          npm audit signatures
+          test "$(./node_modules/.bin/agentfast --version)" = "$VERSION"
+          ./node_modules/.bin/agentfast --help

@@ -30,6 +30,10 @@ The single source of truth is [config/release-calendar.json](../config/release-c
 
 **Manual workflow dispatch cannot bypass approval or the release date.** A genuinely urgent patch can be proposed with an earlier target timestamp in a reviewed PR and then dispatched after the required checks pass. GitHub can delay scheduled runs; this is not a time-precise delivery service. For GitHub scheduled workflows in inactive public repositories, the schedule may be disabled after 60 days of inactivity: maintainers should check the Actions status before relying on a release window.
 
+### Required jobs on the approved SHA
+
+In addition to the five workflow conclusions, the verifier checks the [latest job list](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run) for each workflow. It requires the twelve OS/runtime combinations, three package installs, four parser jobs, Ubuntu and Windows Vitest comparisons, the benchmark and CodeQL. The checks bind job names to the run ID and commit. Missing, duplicate, skipped, incomplete or unsuccessful jobs stop publication. [Skipped checks can otherwise appear successful](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions). Review changes to CI names, the expected matrix in the proof and its independent fixtures together. A successful PR run does not satisfy the main push requirement.
+
 ## Publishing and distribution are separate
 
 Publishing a GitHub Release does **not** publish to npm. The initial npm package requires the legitimate owner of the @brinkhagen scope to authenticate and authorize first publication, then configure the exact GitHub Actions trusted publisher. See [NPM-PUBLISHING.md](NPM-PUBLISHING.md). Until independently confirmed, the registry status remains "pending."

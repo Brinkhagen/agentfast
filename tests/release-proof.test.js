@@ -19,6 +19,16 @@ const checks=['ci','codeql','symbols','benchmarks','vitest-comparison'].map((fil
   id,path:'.github/workflows/'+file+'.yml',head_sha:sha,head_branch:'main',event:'push',
   status:'completed',conclusion:'success'
 }));
+// Independent job fixture, based on GitHub job names from the PR 25 checks.
+const expectedJobs = [
+  ['ubuntu-latest','windows-latest','macos-latest'].flatMap(os=>[
+    'package ('+os+')', ...[20,22,24,26].map(node=>'Node '+node+' / '+os)
+  ]),
+  ['analyze'],
+  [20,22,24,26].map(node=>'TypeScript AST preview (Node '+node+')'),
+  ['Synthetic fixtures / Node 22'],
+  ['ubuntu-latest','windows-latest'].map(os=>'Native Vitest changed vs AgentFast advisory ('+os+')')
+];
 const release={tag_name:'v'+version,published_at:'2026-12-12T00:00:00Z',
   assets:[{name:'brinkhagen-agentfast-'+version+'.tgz',digest:'sha256:'+digest}]};
 const reviewers = { type:'required_reviewers', prevent_self_review:true, reviewers:[{type:'User',reviewer:{id:123}}] };
@@ -112,7 +122,7 @@ test('read-only proof checks a real two-commit history against simulated GitHub 
   const hash=createHash('sha256').update('synthetic').digest('hex');
   process.env={...env,MODE:'github',VERSION:version,GITHUB_SHA:head,GITHUB_REF:'refs/heads/main',
     GITHUB_REPOSITORY:'Brinkhagen/agentfast',GH_TOKEN:'fixture',GITHUB_OUTPUT:'output',ARCHIVE:'package.tgz'};
-  let published=false, outage=false, configured=false;
+  let published=false, outage=false, configured=false, jobFault;
   globalThis.fetch=async (url,options)=>{
     assert.equal(options.method,undefined);
     const ok=value=>Response.json(value);
@@ -130,6 +140,14 @@ test('read-only proof checks a real two-commit history against simulated GitHub 
     }
     if (url.includes('/actions/runs?')) return ok({total_count:checks.length,
       workflow_runs:checks.map(run=>({...run,head_sha:head}))});
+    const jobRequest = url.match(/\/actions\/runs\/(\d+)\/jobs\?/);
+    if (jobRequest) {
+      const id = Number(jobRequest[1]);
+      const jobs = expectedJobs[id].map(name=>({name,head_sha:head,run_id:id,status:'completed',conclusion:'success'}));
+      const response = {total_count:jobs.length,jobs};
+      if (id===0 && jobFault) jobFault(response);
+      return ok(response);
+    }
     if (url.includes('/releases/tags/')) {
       if (outage) return new Response(null,{status:503});
       return published ? ok({...release,assets:[{...release.assets[0],digest:'sha256:'+hash}]}) : missing();
@@ -139,6 +157,18 @@ test('read-only proof checks a real two-commit history against simulated GitHub 
   };
   await assert.rejects(verifyRelease(),/404/);
   configured=true;
+  for (const corrupt of [
+    ({jobs})=>{jobs[0].conclusion='skipped';},
+    ({jobs})=>{jobs[0].head_sha=parent;},
+    ({jobs})=>{jobs[0].run_id=99;},
+    ({jobs})=>{jobs[0].name=jobs[1].name;},
+    response=>{response.jobs.pop(); response.total_count--;},
+    response=>{response.total_count++;}
+  ]) {
+    jobFault=corrupt;
+    await assert.rejects(verifyRelease(),/job/i);
+  }
+  jobFault=undefined;
   await verifyRelease();
   assert.ok(readFileSync('output','utf8').includes('digest='+hash));
   outage=true;
