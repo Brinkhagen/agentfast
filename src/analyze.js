@@ -69,6 +69,7 @@ export function dependencyGraph(root, files, { limits = LIMITS, start = performa
     if (file.includes('/') && /\/(?:tsconfig|jsconfig)\.json$/i.test(file))
       warn(file, 'nested module resolution settings are unsupported');
     if (!isScript(file)) continue;
+    if (!isTest(file) && /(?:^|\/)tests?\//i.test(file)) warn(file, 'unconfirmed test or helper in test directory');
     let content;
     try {
       const full = join(root, file);

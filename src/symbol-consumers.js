@@ -50,12 +50,13 @@ function importNames(ts, node) {
 export function previewSymbolConsumers(root, changedExports, { typescript: ts } = {}) {
   const disclaimer = 'Research-only possible consumers. All module-level side effects, execution paths, aliases, re-exports and transitive dependencies may broaden impact. Candidate tests MUST NOT replace file-level recommendations or full CI.';
   if (!ts) return { status: 'unavailable', disclaimer, candidates: [], diagnostics: ['TypeScript AST parser is unavailable'] };
-  const { files, truncated } = discover(root);
+  const { files, truncated, diagnostics: gaps } = discover(root);
   const scripts = files.filter(path => SOURCE.has(extname(path).toLowerCase()));
   const diagnostics = [];
   const addDiagnostic = (path, reason) => {
     if (diagnostics.length < MAX_DIAGNOSTICS) diagnostics.push({ path, reason });
   };
+  for (const gap of gaps) addDiagnostic(gap.path, gap.reason);
   if (truncated || scripts.length > MAX_MODULES) {
     return { status: 'inconclusive', disclaimer, candidates: [],
       diagnostics: [{ path: '', reason: 'File/module limit exceeded; no consumer hints' }] };

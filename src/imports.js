@@ -21,6 +21,21 @@ function tokenize(text, problem) {
       i = end + 2;
       continue;
     }
+    // Skip a regex literal only in an expression-start position. Track character
+    // classes so quoted text and slashes in a pattern cannot consume later imports.
+    if (c === '/' && (!tokens.length || ['=', '(', ',', '[', ':', 'return', '=>', '!', '?', '||', '&&'].includes(tokens.at(-1)))) {
+      let bracket = false, closed = false;
+      while (i < text.length && !/[\n\r]/.test(text[i])) {
+        const ch = text[i++];
+        if (ch === '\\') i++;
+        else if (ch === '[') bracket = true;
+        else if (ch === ']') bracket = false;
+        else if (ch === '/' && !bracket) { closed = true; break; }
+      }
+      if (!closed) problem('unsupported regular expression');
+      tokens.push({ quoted: false });
+      continue;
+    }
     if (c === '"' || c === "'" || c === '\x60') {
       while (i < text.length && text[i] !== c) {
         if (text[i] === '\\') i++;
@@ -37,6 +52,7 @@ function tokenize(text, problem) {
       tokens.push({ value, quoted: c !== '\x60' });
       continue;
     }
+    if (['=>', '||', '&&'].includes(c + text[i])) i++;
     if (/[\w$]/.test(c)) {
       while (i < text.length && /[\w$]/.test(text[i])) i++;
     }
@@ -59,6 +75,7 @@ export function importSpecifiers(text, problem) {
     const keyword = tokens[i];
     if (!['import', 'export', 'require'].includes(keyword)) continue;
     let j = i + 1;
+    if (tokens[j] === ':') continue; // object key, e.g. conditional exports
     if (keyword !== 'export' && tokens[j] === '(') {
       if (tokens[j + 1]?.quoted && tokens[j + 2] === ')') add(tokens[j + 1]);
       else problem('computed dynamic import or require');
