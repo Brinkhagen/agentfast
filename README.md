@@ -112,6 +112,8 @@ Version 0.7.0 also offers an **experimental**, JSON-only symbol and consumer evi
 agentfast check --base HEAD --format json --symbol-impact
 ```
 
+For the development branch, follow the [trusted compiler setup](docs/SYMBOL-PREVIEW.md). Leave the preview disabled on untrusted checkouts with released v0.7.0. See the [CLI contract](docs/CLI-CONTRACT.md) for supported imports and decision rules.
+
 This preview never narrows test selection and is not symbol-accurate impact analysis. AgentFast complements native Vitest/Jest features rather than claiming superiority. Full protected CI remains mandatory.
 
 ## Documentation

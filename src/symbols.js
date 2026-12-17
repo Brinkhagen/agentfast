@@ -82,7 +82,7 @@ export function analyzeSymbolChanges(root, base, changes, { typescript } = {}) {
   if (eligible.length > MAX_CHANGED_FILES) return { status: 'inconclusive', parser: 'typescript ' + ts.version, diagnostics: ['Too many changed files for the experimental symbol preview'], changes: [], caveat };
   for (const c of eligible) {
     const path = c.path;
-    if (c.status === 'deleted' || c.status === 'renamed' || c.status === 'copied' || c.status === 'type-changed') {
+    if (c.partial || c.status === 'unmerged' || c.status === 'deleted' || c.status === 'renamed' || c.status === 'copied' || c.status === 'type-changed') {
       diagnostics.push({ path, reason: 'Structural changes require file-level analysis' });
       continue;
     }

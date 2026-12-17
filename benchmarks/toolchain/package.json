@@ -1,0 +1,10 @@
+{
+  "name": "agentfast-vitest-comparison",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "vitest": "5.1.0"
+  }
+}
