@@ -6,11 +6,11 @@ This is an **AST-based experimental preview**. It is useful for code review and 
 
 ## Usage
 
-Requirements: Git, Node.js 20+, and a TypeScript compiler installed in the analyzed project (or in a development checkout of AgentFast).
+Requirements: Git, Node.js 20+, and an AgentFast checkout outside the analyzed project. On this development branch, install the pinned compiler in that trusted checkout. The CLI will only load its own SHA-256-checked TypeScript 5.8.3 file. When the CLI itself is inside the target or the digest differs, use the normal advisory. Released v0.7.0 resolves project dependencies, so leave its preview disabled on untrusted checkouts.
 
 ```bash
-npm install --save-dev typescript
-agentfast check --base HEAD --format json --symbol-impact
+npm install --ignore-scripts --no-save --package-lock=false typescript@5.8.3
+node bin/agentfast.js check --root /path/to/other-project --base HEAD --format json --symbol-impact
 ```
 
 The `--symbol-impact` flag is intentionally supported **only with JSON output**. This avoids presenting incomplete symbol hints as an authoritative test recommendation.

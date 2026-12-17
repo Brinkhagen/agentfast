@@ -12,11 +12,13 @@ function safePath(raw) {
   return path;
 }
 
-function readManifest(root, relative) {
+export function readManifest(root, relative) {
   const full = join(root, relative);
   const stat = lstatSync(full);
   if (!stat.isFile() || stat.size > MAX_MANIFEST_BYTES) throw new Error('manifest is not a regular file or exceeds limit');
-  const value = JSON.parse(readFileSync(full, 'utf8'));
+  let value;
+  try { value = JSON.parse(readFileSync(full, 'utf8')); }
+  catch { throw new Error('invalid or unreadable manifest'); }
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('manifest must be an object');
   return value;
 }

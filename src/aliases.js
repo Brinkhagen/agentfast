@@ -94,7 +94,7 @@ export function loadAliases(root) {
         });
       }
     } catch (error) {
-      diagnostics.push({ path: configFile, reason: 'unsupported alias configuration: ' + error.message });
+      diagnostics.push({ path: configFile, reason: 'unsupported alias configuration: ' + (error instanceof SyntaxError ? 'invalid JSON' : error.message) });
       rules = [];
     }
   }

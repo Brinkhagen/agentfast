@@ -15,6 +15,8 @@ Include a minimal proof of concept, affected revision, impact, and a contact met
 
 ## Threat model
 
+Use a trusted CLI and Git installation, trusted Git configuration and a stable filesystem. Leave the optional preview disabled on untrusted targets with released v0.7.0. The development branch restricts the compiler to a digest-checked file outside the target. See [parser setup](docs/SYMBOL-PREVIEW.md).
+
 - Tool runs locally and reads project files; it does not send files to remote servers.
 - Git is invoked with argument arrays (`shell: false`) to avoid shell interpretation.
 - Repository traversal skips symlinked directories, dependency folders, and build outputs.

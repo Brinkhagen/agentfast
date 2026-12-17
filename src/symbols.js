@@ -1,21 +1,32 @@
 import { previewSymbolConsumers } from './symbol-consumers.js';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { lstatSync, readFileSync } from 'node:fs';
-import { resolve, join, extname } from 'node:path';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { relative, isAbsolute, sep, join, extname } from 'node:path';
 import { git } from './git.js';
 
 const MAX_BYTES = 512 * 1024;
 const MAX_CHANGED_FILES = 128;
 const TYPES = new Set(['.js','.jsx','.ts','.tsx','.mjs','.cjs','.mts','.cts']);
 
-function loadParser(root) {
-  for (const from of [join(root, 'package.json'), import.meta.url]) {
-    try {
-      const ts = createRequire(from)('typescript');
-      if (typeof ts.createSourceFile === 'function' && ts.versionMajorMinor) return ts;
-    } catch { /* TypeScript is deliberately optional. */ }
+// Trust only the reviewed compiler in the CLI installation. Never search the
+// analyzed repository, NODE_PATH or parent node_modules directories.
+const compiler = fileURLToPath(new URL('../node_modules/typescript/lib/typescript.js', import.meta.url));
+const compilerHash = 'dd17428736a07e1db1a138d8a14295ddb2699ba780ee15038acdd2c6da5373a0';
+
+export function loadParser(root, load = createRequire(import.meta.url)) {
+  try {
+    const file = realpathSync(compiler);
+    const rel = relative(realpathSync(root), file);
+    if (!isAbsolute(rel) && !rel.startsWith('..' + sep)) return null;
+    const stat = lstatSync(file);
+    if (!stat.isFile() || stat.size > 16 * 1024 * 1024) return null;
+    if (createHash('sha256').update(readFileSync(file)).digest('hex') !== compilerHash) return null;
+    return load(file);
+  } catch {
+    return null;
   }
-  return null;
 }
 
 function exportedNames(ts, statement) {
@@ -59,12 +70,12 @@ function snapshot(ts, path, source) {
 
 /**
  * EXPERIMENTAL export-declaration diff. Does not narrow suggested test scope.
- * Uses TypeScript installed in the target project (or AgentFast development checkout).
+ * Uses the pinned compiler from a trusted, separate AgentFast installation.
  */
 export function analyzeSymbolChanges(root, base, changes, { typescript } = {}) {
   const ts = typescript || loadParser(root);
   const caveat = 'Export declaration hints are experimental. Internal helpers, side effects, aliases, framework compilers and transitive imports may influence other symbols. AgentFast does not narrow its file-level test recommendation using this data. Full protected CI is still required.';
-  if (!ts) return { status: 'unavailable', parser: 'typescript (optional)', diagnostics: ['TypeScript compiler not found. Install typescript in the target project to enable --symbol-impact.'], changes: [], caveat };
+  if (!ts) return { status: 'unavailable', parser: 'typescript (optional)', diagnostics: ['Trusted TypeScript 5.8.3 unavailable. Use a separate AgentFast installation with the pinned compiler.'], changes: [], caveat };
   const diagnostics = [];
   const output = [];
   const eligible = changes.filter(c => TYPES.has(extname(c.path).toLowerCase()) && !/\.d\.[cm]?ts$/.test(c.path));
@@ -87,7 +98,12 @@ export function analyzeSymbolChanges(root, base, changes, { typescript } = {}) {
     }
     let previous = '';
     if (!['added','untracked'].includes(c.status)) {
-      try { previous = git(['show', base + ':' + path], root); }
+      try {
+        const ref = base + ':' + path;
+        const size = Number(git(['cat-file', '-s', ref], root).trim());
+        if (!Number.isSafeInteger(size) || size < 0 || size > MAX_BYTES) throw Error('oversized base');
+        previous = git(['cat-file', 'blob', ref], root);
+      }
       catch {
         diagnostics.push({ path, reason: 'Could not load base revision of changed source' });
         continue;

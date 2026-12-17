@@ -4,7 +4,8 @@ import { createRequire } from 'node:module';
 import { git, listChanges, repositoryRoot, GitError } from './git.js';
 import { selectPlan, discover } from './analyze.js';
 import { analyzeSymbolChanges } from './symbols.js';
-import { formatReport, formatMarkdownReport } from './report.js';
+import { readManifest } from './workspaces.js';
+import { safeText, formatReport, formatMarkdownReport } from './report.js';
 const require = createRequire(import.meta.url);
 const { version } = require('../package.json');
 
@@ -26,8 +27,8 @@ Examples:
   agentfast check --format json --symbol-impact
   agentfast doctor
 
-Symbol preview: --symbol-impact requires JSON output and a locally installed TypeScript compiler.
-It reports direct exported declaration changes only; never narrows test selection.
+Symbol preview: --symbol-impact requires JSON output and trusted TypeScript 5.8.3 in a separate AgentFast install.
+It reports changed exports and possible consumers. It never narrows test selection.
 Security: AgentFast never sends source code to a remote API or executes tests.
 The analysis is conservative and is not a replacement for required CI checks.
 `;
@@ -67,14 +68,17 @@ function doctor(root, isJson) {
   const packageJson = join(cwd, 'package.json');
   let packageName = null;
   if (existsSync(packageJson)) {
-    try { packageName = require(packageJson).name || null; } catch { packageName = null; }
+    try {
+      const { name } = readManifest(cwd, 'package.json');
+      if (typeof name === 'string') packageName = name;
+    } catch { packageName = null; }
   }
   const info = { tool: 'agentfast', root: cwd, packageName, files: files.files.length,
     scanTruncated: files.truncated, runtime: versions, remoteCalls: false };
   if (isJson) process.stdout.write(JSON.stringify(info, null, 2) + '\n');
   else process.stdout.write([
-    'AGENTFAST / DOCTOR', `Repository   ${cwd}`,
-    `Package      ${packageName || 'not detected'}`,
+    'AGENTFAST / DOCTOR', `Repository   ${safeText(cwd)}`,
+    `Package      ${safeText(packageName || 'not detected')}`,
     `Files        ${files.files.length}${files.truncated ? '+' : ''}`,
     `Node         ${versions.node}`, `Git          ${versions.git}`,
     'Network      no remote API calls'
@@ -91,7 +95,7 @@ function init(root) {
     `- If AgentFast recommends FULL, run the complete relevant test suite.\n` +
     `- If TARGETED, run suggested tests for quick feedback, then run required full CI before merge.\n` +
     `- AgentFast never proves that a focused test run is sufficient.\n`, { flag: 'wx' });
-  process.stdout.write(`Created ${path}\n`);
+  process.stdout.write(`Created ${safeText(path)}\n`);
   return 0;
 }
 
@@ -113,11 +117,11 @@ export function main(argv = process.argv.slice(2)) {
     if (opts.output) {
       const destination = resolve(opts.output);
       writeFileSync(destination, output, { encoding: 'utf8', flag: 'wx' });
-      process.stdout.write('Report created: ' + destination + '\n');
+      process.stdout.write('Report created: ' + safeText(destination) + '\n');
     } else process.stdout.write(output);
     return opts.failOnFull && plan.decision.mode === 'full' ? 2 : 0;
   } catch (error) {
-    process.stderr.write(`agentfast: ${error.message}\n`);
+    process.stderr.write(`agentfast: ${safeText(error.message)}\n`);
     if (error instanceof GitError) process.stderr.write('Hint: run inside a Git repository and check --base.\n');
     return 1;
   }
