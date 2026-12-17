@@ -47,10 +47,10 @@ function importNames(ts, node) {
  * chains are traversed at FILE level, never at symbol level. The resulting
  * candidates are only review hints, NOT a complete or safe selection.
  */
-export function previewSymbolConsumers(root, changedExports, { typescript: ts } = {}) {
+export function previewSymbolConsumers(root, changedExports, { typescript: ts, discovery } = {}) {
   const disclaimer = 'Research-only possible consumers. All module-level side effects, execution paths, aliases, re-exports and transitive dependencies may broaden impact. Candidate tests MUST NOT replace file-level recommendations or full CI.';
   if (!ts) return { status: 'unavailable', disclaimer, candidates: [], diagnostics: ['TypeScript AST parser is unavailable'] };
-  const { files, truncated, diagnostics: gaps } = discover(root);
+  const { files, truncated, diagnostics: gaps } = discovery ?? discover(root);
   const scripts = files.filter(path => SOURCE.has(extname(path).toLowerCase()));
   const diagnostics = [];
   const addDiagnostic = (path, reason) => {

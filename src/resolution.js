@@ -10,9 +10,10 @@ export function targets(base, lookup) {
   add(base);
   const suffix = posix.extname(base);
   for (const ext of substitutions[suffix] || []) add(base.slice(0, -suffix.length) + ext);
+  const index = posix.join(base, 'index');
   for (const ext of extensions) {
     add(base + ext);
-    add(posix.join(base, 'index' + ext));
+    add(index + ext);
   }
   return [...found];
 }

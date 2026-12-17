@@ -187,14 +187,14 @@ export function decide({ changes, risks, docsOnly, truncated, uncertain, unmatch
 
 export function selectPlan(root, base, changes, options = {}) {
   const limits = options.limits || LIMITS;
-  const start = performance.now();
-  const discovery = discover(root, { ...options, start });
+  const start = options.start ?? performance.now();
+  const discovery = options.discovery ?? discover(root, { ...options, start });
   const paths = new Set(changes.flatMap(c => c.previousPath ? [c.previousPath, c.path] : [c.path]));
   const flags = [...paths].map(classify);
   const risks = flags.filter(f => severityRank[f.severity] >= severityRank.high);
   const severity = flags.reduce((max, f) => severityRank[f.severity] > severityRank[max] ? f.severity : max, 'low');
   const docsOnly = flags.every(f => f.code === 'DOCUMENTATION');
-  const gaps = discovery.diagnostics;
+  const gaps = [...discovery.diagnostics];
   const needed = !docsOnly && !discovery.truncated;
   if (needed && options.tracked) {
     const inventory = new Set(discovery.files);

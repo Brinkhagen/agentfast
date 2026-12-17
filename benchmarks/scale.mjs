@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 const [before, after, output] = process.argv.slice(2);
 if (!before || !after || !output) throw Error('Expected baseline CLI, candidate CLI and output file');
 const builds = [before, after].map(file => resolve(file));
-const preview = process.argv[5] === '--preview';
+const preview = process.argv.includes('--preview');
+const sizes = process.argv.includes('--largest') ? [5000] : [100, 1000, 5000];
 const root = mkdtempSync(join(tmpdir(), 'af-scale-'));
 const hook = join(root, 'measure.cjs');
 const rss = join(root, 'rss.txt');
@@ -24,7 +25,7 @@ try {
   git('config','core.autocrlf','false');
   put('x.test.js', "import './x.js';\n");
   let modules = 0;
-  for (const size of [100, 1000, 5000]) {
+  for (const size of sizes) {
     while (modules < size - 2) put('m' + modules++ + '.js', "import './x.js';\n");
     put('x.js','export const x=1;\n');
     put('README.md','initial\n');

@@ -86,7 +86,20 @@ test('symlink scan stays within repo',t=>{
  assert.ok(!inventory.files.some(x=>x.includes('secret')));
  assert.ok(inventory.diagnostics.some(x=>x.path==='external'));
  write(root,'src/math.js','export const x=42;');
- assert.equal(analyze(root).decision.reason,'INCOMPLETE_DEPENDENCY_GRAPH');
+ // Git reports native links as untracked files. A Windows junction may be
+ // absent from status. High-risk changes have priority over scan gaps.
+ const changes = listChanges(root);
+ const actual = selectPlan(root,'HEAD',changes);
+ assert.equal(actual.decision.mode,'full');
+ assert.ok(actual.diagnostics.some(x=>x.path==='external' && x.reason==='symlink skipped'));
+ if (changes.some(c=>c.path==='external')) {
+   assert.equal(actual.decision.reason,'HIGH_RISK_CHANGE');
+   assert.ok(actual.risks.some(r=>r.path==='external' && r.code==='UNCLASSIFIED_CHANGE'));
+ }
+ // Isolate the discovery gap with no changed symlink in the input diff.
+ const sourceOnly = selectPlan(root,'HEAD',[{path:'src/math.js',status:'modified'}]);
+ assert.equal(sourceOnly.decision.reason,'INCOMPLETE_DEPENDENCY_GRAPH');
+ assert.equal(sourceOnly.decision.mode,'full');
 });
 
 
