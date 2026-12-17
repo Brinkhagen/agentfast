@@ -104,3 +104,22 @@ test('cyclic aliased imports terminate and keep affected test suggestions conser
   assert.equal(result.decision.mode, 'targeted');
   assert.deepEqual(result.affectedTests, ['tests/math.test.ts']);
 });
+
+test('alias keys and targets accept at most one wildcard and keep substitutions literal', t => {
+  for (const paths of [{ '@/**':['src/*'] }, { '@/*':['src/**'] }, { '@/math':['src/*'] }]) {
+    const root = fixture(t, { 'tsconfig.json': config(paths) });
+    assert.equal(plan(root).decision.reason,'INCOMPLETE_DEPENDENCY_GRAPH');
+    assert.match(plan(root).diagnostics[0].reason,/unsupported alias configuration/);
+  }
+  const root = fixture(t, { 'tsconfig.json': config({ '@/*':['src/*'] }) });
+  assert.equal(loadAliases(root).resolve('@/$&',new Set(['src/$&.ts'])).path,'src/$&.ts');
+});
+
+test('explicit root baseUrl cannot hide a local bare import behind an external package', t => {
+  const root = fixture(t, {
+    'tsconfig.json': config({ '@/*':['src/*'] }),
+    'math.ts': 'export const x=1;',
+    'tests/second.test.ts': "import 'math';"
+  });
+  assert.equal(plan(root).decision.reason,'INCOMPLETE_DEPENDENCY_GRAPH');
+});
