@@ -15,6 +15,10 @@ Requirements: Git, Node.js 20+ and a JavaScript/TypeScript/React/Astro project w
 
 No account, API key, positive review, star or survey is required.
 
+## Independent evidence for the 1.0 review
+
+Use the [beta form](https://github.com/Brinkhagen/agentfast/issues/new?template=beta-feedback.yml) or link a sanitized report in [#12](https://github.com/Brinkhagen/agentfast/issues/12). For release evidence use the exact reviewed candidate, recording its commit and archive digest. A report on the current public version can identify a bug but cannot validate changes on a newer branch. Establish a passing baseline first. For each of three independent edits (ordinary, sensitive, structural or uncertain), record expected tests before reading the plan, then save the reason, candidates, native runner selection, full-suite outcome and any missed failures. Revert each edit before the next. Include versions and a public commit SHA or local anonymous identifier. Mark ambiguous cases inconclusive. The maintainer must reproduce discrepancies in a synthetic fixture before closing them.
+
 ## Helpful feedback
 
 - Tool version and OS/Node/Git versions
@@ -33,6 +37,6 @@ AgentFast is **file-level**, not symbol-level. It understands only selected patt
 
 ## Sample community reply
 
-> Thanks for taking a look at AgentFast! v0.4 now includes conservative Astro/React workspace analysis and a reproducible demo. If you try it on your next build pipeline, feedback is especially welcome on imports it cannot resolve and any missing tests. Full CI should stay enabled. Here is the beta guide: https://github.com/Brinkhagen/agentfast/blob/main/docs/REACT-ASTRO-BETA.md
+> Thanks for taking a look at AgentFast! Please include missed tests and full-suite outcomes in your [beta report](https://github.com/Brinkhagen/agentfast/issues/12). Keep full CI enabled.
 
 This is a suggested response for the maintainer. It has **not** been posted automatically to a third-party social account.

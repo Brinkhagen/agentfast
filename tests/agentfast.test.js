@@ -75,8 +75,31 @@ test('CLI exit code 2 for full',t=>{
 test('symlink scan stays within repo',t=>{
  const root=fixture(t,demo),other=mkdtempSync(join(tmpdir(),'agentfast-outside-'));
  t.after(()=>rmSync(other,{recursive:true,force:true}));write(other,'secret.js','const secret=true;');
- try{symlinkSync(other,join(root,'external'),'dir');}catch(e){if(process.platform==='win32'&&e.code==='EPERM'){t.skip();return;}throw e;}
- assert.ok(!discover(root).files.some(x=>x.includes('secret')));
+ try {
+   symlinkSync(other,join(root,'external'),'dir');
+ } catch (error) {
+   if (process.platform !== 'win32' || error.code !== 'EPERM') throw error;
+   t.diagnostic('Native directory symlinks unavailable, exercising Windows junction instead');
+   symlinkSync(other,join(root,'external'),'junction');
+ }
+ const inventory = discover(root);
+ assert.ok(!inventory.files.some(x=>x.includes('secret')));
+ assert.ok(inventory.diagnostics.some(x=>x.path==='external'));
+ write(root,'src/math.js','export const x=42;');
+ // Git reports native links as untracked files. A Windows junction may be
+ // absent from status. High-risk changes have priority over scan gaps.
+ const changes = listChanges(root);
+ const actual = selectPlan(root,'HEAD',changes);
+ assert.equal(actual.decision.mode,'full');
+ assert.ok(actual.diagnostics.some(x=>x.path==='external' && x.reason==='symlink skipped'));
+ if (changes.some(c=>c.path==='external')) {
+   assert.equal(actual.decision.reason,'HIGH_RISK_CHANGE');
+   assert.ok(actual.risks.some(r=>r.path==='external' && r.code==='UNCLASSIFIED_CHANGE'));
+ }
+ // Isolate the discovery gap with no changed symlink in the input diff.
+ const sourceOnly = selectPlan(root,'HEAD',[{path:'src/math.js',status:'modified'}]);
+ assert.equal(sourceOnly.decision.reason,'INCOMPLETE_DEPENDENCY_GRAPH');
+ assert.equal(sourceOnly.decision.mode,'full');
 });
 
 

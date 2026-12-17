@@ -8,6 +8,8 @@ All notable changes to AgentFast are documented here. Keep old release notes and
 - Preserve staged and structural risks, require evidence per changed source and diagnose ambiguous imports.
 - Add bounded scanning, v1 JSON schema, per-source routes and a locked Vitest regression comparison.
 - Restrict optional TypeScript to the reviewed compiler in a separate trusted CLI install. Project-local parser lookup is removed.
+- Verify release ancestry, GitHub deployment restrictions, workflow results, archive contents and digests before publication.
+- Exercise Windows, macOS and Linux packaging alongside Node 20, 22, 24 and 26 verification.
 
 ### Planned
 - Independent validation on real external React/Astro repositories.

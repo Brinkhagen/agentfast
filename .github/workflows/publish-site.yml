@@ -17,20 +17,27 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     name: Keep gh-pages branch current
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Verify website assets
         shell: bash
         run: |
           test -f docs/index.html
+          test -f docs/assets/agentfast-cover.jpg
+          test -f docs/assets/cli-targeted.png
+          test -f docs/assets/cli-full.png
+          test -f docs/sitemap.xml
           test -f docs/assets/agentfast-mark.svg
           test -f docs/assets/agentfast-hero.svg
           test -f docs/assets/cli-targeted.svg
           test -f docs/assets/cli-full.svg
       - name: Publish static website to gh-pages branch
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./docs

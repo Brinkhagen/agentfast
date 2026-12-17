@@ -86,3 +86,14 @@ test('optional preview respects changed module, file and edge boundaries', {skip
   put('extra.ts','');
   assert.match(consumers().diagnostics[0].reason,/module limit/);
 });
+
+test('preview respects a truncated primary inventory and never broadens the scan', {skip:!typescript}, t => {
+  const {root} = fixture(t);
+  const discovery = {files:[], diagnostics:[], truncated:true};
+  const result = analyzeSymbolChanges(root,'HEAD',[{path:'x.js',status:'added'}],{typescript, discovery});
+  assert.deepEqual(result.changes,[]);
+  assert.match(result.diagnostics[0].reason,/outside.*inventory/);
+  assert.equal(result.consumerPreview.status,'inconclusive');
+  assert.match(result.consumerPreview.diagnostics[0].reason,/limit/);
+  assert.deepEqual(result.consumerPreview.candidates,[]);
+});
