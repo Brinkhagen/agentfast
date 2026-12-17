@@ -1,0 +1,118 @@
+// Read-only preflight. Never create a tag, release or registry entry here.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { evaluateCalendar } from './release-gate.mjs';
+
+const repository = 'Brinkhagen/agentfast';
+const packageName = '@brinkhagen/agentfast';
+const calendarPath = 'config/release-calendar.json';
+const workflows = ['ci.yml', 'codeql.yml', 'symbols.yml', 'benchmarks.yml', 'vitest-comparison.yml'];
+const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const shaPattern = /^[0-9a-f]{40}$/;
+const git = (...args) => execFileSync('git', args, {encoding:'utf8',timeout:15000}).trim();
+const readAt = (sha,path) => JSON.parse(git('show',sha+':'+path));
+
+export function verifyApproval({ parent, before, calendar, files, version, pkg, lock, notes, now }) {
+  assert.match(version,stable);
+  assert.match(parent,shaPattern);
+  assert.deepEqual(files,[calendarPath], 'approval commit may change only the calendar');
+  const expected = structuredClone(before);
+  const milestone = expected.milestones.find(m => m.version === version);
+  assert.equal(milestone?.status,'planned','requires a planned predecessor');
+  milestone.status = 'approved';
+  milestone.approvedFor = parent;
+  assert.deepEqual(calendar,expected,'approval must bind the exact parent and preserve the reviewed plan');
+  assert.equal(pkg.name,packageName);
+  assert.equal(pkg.version,version);
+  assert.equal(lock.name,packageName);
+  assert.equal(lock.packages[''].name,packageName);
+  assert.equal(lock.packages[''].version,version);
+  assert.equal(pkg.license,'MIT');
+  assert.equal(pkg.publishConfig.access,'public');
+  const gate = evaluateCalendar(calendar,{ packageVersion:version, lockVersion:lock.version,
+    notesExist:()=>Boolean(notes.trim()), now });
+  assert.equal(gate.publish,true,gate.reason);
+}
+
+export function verifyChecks(sha, runs) {
+  assert.match(sha,shaPattern);
+  for (const file of workflows) {
+    const run = runs.filter(r=>r.path === '.github/workflows/'+file && r.head_sha === sha &&
+      r.event === 'push' && r.head_branch === 'main').sort((a,b)=>b.id-a.id)[0];
+    assert.ok(run?.status === 'completed' && run.conclusion === 'success', 'Missing successful main push: '+file);
+  }
+}
+
+export function verifyDistribution({ mode, sha, version, main, tag, release, digest, registryStatus }) {
+  assert.match(sha,shaPattern);
+  assert.match(version,stable);
+  assert.match(digest,/^[0-9a-f]{64}$/);
+  if (mode === 'github') {
+    assert.equal(main,sha,'main advanced after review');
+    assert.equal(release,null,'release exists');
+    if (tag) assert.equal(tag,sha,'existing tag differs');
+    return;
+  }
+  assert.equal(mode,'npm');
+  assert.equal(tag,sha,'tag mismatch');
+  assert.equal(release.tag_name,'v'+version);
+  assert.ok(release.published_at && !release.draft && !release.prerelease,'expected a public stable release');
+  const assets = release.assets.filter(a => a.name === 'brinkhagen-agentfast-'+version+'.tgz');
+  assert.equal(assets.length,1);
+  assert.equal(assets[0].digest,'sha256:'+digest,'release digest mismatch');
+  assert.equal(registryStatus,404,'registry must confirm missing version');
+}
+
+async function github(path, optional = false) {
+  const response = await fetch('https://api.github.com/repos/'+repository+'/'+path,{
+    headers:{authorization:'Bearer '+process.env.GH_TOKEN,accept:'application/vnd.github+json'},
+    signal:AbortSignal.timeout(15000), redirect:'error'
+  });
+  if (optional && response.status === 404) return null;
+  if (!response.ok) throw Error('GitHub API failed with '+response.status);
+  return response.json();
+}
+
+async function main() {
+  const { MODE:mode, VERSION:version, GITHUB_SHA:head, GITHUB_REPOSITORY:repo,
+    GITHUB_REF:ref, GH_TOKEN:token, GITHUB_OUTPUT:output, ARCHIVE:file } = process.env;
+  assert.equal(repo,repository);
+  assert.equal(ref,'refs/heads/main');
+  assert.ok(token && output);
+  assert.ok(['github','npm'].includes(mode));
+  assert.match(version,stable);
+  assert.match(head,shaPattern);
+  assert.equal(git('rev-parse','HEAD'),head);
+  const main = (await github('git/ref/heads/main')).object.sha;
+  assert.equal(head,main,'run only from current main');
+  const remote = await github('git/ref/tags/v'+version, true);
+  if (remote) assert.equal(remote.object.type,'commit','expected a lightweight release tag');
+  const tag = remote?.object.sha;
+  const sha = mode === 'github' ? head : tag;
+  assert.match(sha,shaPattern);
+  git('merge-base','--is-ancestor',sha,head);
+  const parent = git('rev-parse',sha+'^1');
+  verifyApproval({ parent, version, before:readAt(parent,calendarPath), calendar:readAt(sha,calendarPath),
+    files:git('diff','--name-only',parent,sha,'--').split('\n'), pkg:readAt(sha,'package.json'),
+    lock:readAt(sha,'package-lock.json'), notes:git('show',sha+':.github/RELEASE_NOTES_v'+version+'.md') });
+  const result = await github('actions/runs?event=push&head_sha='+sha+'&per_page=100');
+  assert.ok(result.total_count<=100,'refuse incomplete workflow history');
+  verifyChecks(sha,result.workflow_runs);
+  const release = await github('releases/tags/v'+version, true);
+  let registryStatus;
+  if (mode === 'npm') {
+    const response = await fetch('https://registry.npmjs.org/@brinkhagen%2fagentfast/'+version,
+      {signal:AbortSignal.timeout(15000),redirect:'error'});
+    registryStatus = response.status;
+    if (registryStatus === 404) assert.ok((await response.json()).error, 'unexpected registry response');
+  }
+  const digest = createHash('sha256').update(readFileSync(file)).digest('hex');
+  verifyDistribution({ mode, sha, version, main, tag, release, digest, registryStatus });
+  appendFileSync(output,'sha='+sha+'\ndigest='+digest+'\nexisting_tag='+Boolean(tag)+'\n');
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

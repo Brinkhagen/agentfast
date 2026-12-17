@@ -1,15 +1,10 @@
 name: Optional TypeScript symbol preview
 
 on:
+  push:
+    branches: [main]
   pull_request:
-    paths:
-      - 'src/symbols.js'
-      - 'src/symbol-consumers.js'
-      - 'tests/symbol-consumers.test.js'
-      - 'src/cli.js'
-      - 'tests/symbols.test.js'
-      - 'package.json'
-      - '.github/workflows/symbols.yml'
+
   workflow_dispatch:
 
 permissions:
@@ -23,10 +18,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ['20', '22']
+        node: ['20', '22', '24', '26']
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -34,6 +31,8 @@ jobs:
       - name: Install optional parser for this CI job only
         run: npm install --no-save --package-lock=false --ignore-scripts typescript@5.8.3
       - name: Verify real AST paths and existing safety behavior
-        run: npm run verify
+        run: |
+          node -e "require('node:assert/strict').equal(require('typescript').version, '5.8.3')"
+          npm run verify
       - name: Pack the CLI without adding a runtime TypeScript dependency
         run: npm pack --dry-run

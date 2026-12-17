@@ -2,7 +2,7 @@
 
 ## GitHub Release
 
-When the GitHub Release workflow runs after successful CI, it checks the package, executes the full test suite, creates an npm tarball and publishes v0.2.0 only if no matching GitHub Release exists. It does **not** publish to npm.
+See the [release controls](RELEASE.md) for the approved calendar, candidate SHA and archive checks. npm has a [separate manual process](NPM-PUBLISHING.md).
 
 GitHub Releases: https://github.com/Brinkhagen/agentfast/releases
 
@@ -21,7 +21,7 @@ The public GitHub repository has separate administrative settings that are not s
 - Description: `Conservative, explainable test planning for AI-assisted code changes. Local-first, zero API keys, MIT.`
 - Website: use the verified Pages URL
 - Topics: `ai-coding`, `codex`, `claude-code`, `test-automation`, `developer-tools`, `typescript`, `git-diff`, `nodejs`, `open-source`
-- Social preview: upload `docs/assets/social-card.png` from the source package in Settings → General → Social preview (GitHub requires a graphical upload for this setting).
+- Social preview: upload `docs/assets/agentfast-cover.jpg` from the source package in Settings → General → Social preview (GitHub requires a graphical upload for this setting).
 
 ## npm registry
 

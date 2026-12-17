@@ -1,76 +1,106 @@
 name: Publish npm (manual, trusted publisher)
-
-# Deliberately never publishes automatically from a PR or a normal push.
-# Must first create the npm package and configure its trusted publisher on npmjs.com.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Existing verified GitHub release version, for example 0.5.0'
+        description: Existing approved stable GitHub release version without v
         required: true
         type: string
 
 permissions:
   contents: read
-  id-token: write
+  actions: read
+concurrency:
+  group: agentfast-npm
+  cancel-in-progress: false
 
 jobs:
-  publish:
-    name: Verify tagged package, then publish via npm OIDC
+  verify:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Brinkhagen/agentfast'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ inputs.version }}
+    outputs:
+      digest: ${{ steps.proof.outputs.digest }}
+      sha: ${{ steps.proof.outputs.sha }}
     steps:
-      - name: Validate version input
-        env:
-          VERSION: ${{ inputs.version }}
-        shell: bash
-        run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
-            echo "Only stable semver versions are accepted." >&2
-            exit 1
-          }
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: v${{ inputs.version }}
-          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
+          node-version: '24.18.0'
           package-manager-cache: false
-      - name: Install supported npm CLI
-        run: npm install --global npm@latest
-      - name: Verify immutable tagged release and package metadata
+      - run: test "$(npm --version)" = 11.16.0
+      - name: Download the published archive without running the tag
         env:
-          VERSION: ${{ inputs.version }}
-        shell: bash
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(node -p 'require("./package.json").version')" = "$VERSION"
-          test "$(node -p 'require("./package-lock.json").version')" = "$VERSION"
-          test "$(node -p 'require("./package.json").name')" = '@brinkhagen/agentfast'
-          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/v$VERSION^{commit}")"
-      - name: Install and run all checks
-        run: |
-          npm ci
-          npm run verify
-          npm pack --dry-run
-      - name: Block accidental re-publication of an immutable npm version
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release download "v$VERSION" -p "brinkhagen-agentfast-$VERSION.tgz" -D "$RUNNER_TEMP"
+      - id: proof
         env:
-          VERSION: ${{ inputs.version }}
-        shell: bash
+          GH_TOKEN: ${{ github.token }}
+          MODE: npm
+        run: ARCHIVE="$RUNNER_TEMP/brinkhagen-agentfast-$VERSION.tgz" node scripts/release-proof.mjs
+      - name: Reproduce archive from reviewed files without package hooks
+        env:
+          SHA: ${{ steps.proof.outputs.sha }}
         run: |
           set -euo pipefail
-          if npm view "@brinkhagen/agentfast@$VERSION" version --json >"$RUNNER_TEMP/npm-version.json" 2>"$RUNNER_TEMP/npm-version-error.log"; then
-            echo "Version $VERSION is already published. Refusing to overwrite." >&2
-            exit 1
-          fi
-          if ! grep -q 'E404' "$RUNNER_TEMP/npm-version-error.log"; then
-            echo "npm registry query failed for a reason other than missing version:" >&2
-            cat "$RUNNER_TEMP/npm-version-error.log" >&2
-            exit 1
-          fi
-          echo "Registry confirms that version $VERSION does not exist."
-      - name: Publish to npm with provenance (requires npm trusted publisher)
-        run: npm publish --access public --provenance
+          mkdir "$RUNNER_TEMP/source"
+          git archive "$SHA" bin src schema package.json README.md LICENSE | tar -xf - -C "$RUNNER_TEMP/source"
+          cd "$RUNNER_TEMP/source"
+          npm pack --ignore-scripts --offline
+          cmp "brinkhagen-agentfast-$VERSION.tgz" "$RUNNER_TEMP/brinkhagen-agentfast-$VERSION.tgz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: verified-npm-package
+          path: ${{ runner.temp }}/brinkhagen-agentfast-${{ inputs.version }}.tgz
+          if-no-files-found: error
+          retention-days: 2
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: npm-production
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24.18.0'
+          package-manager-cache: false
+      - run: test "$(npm --version)" = 11.16.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: verified-npm-package
+          path: ${{ runner.temp }}/verified
+      - name: Confirm reviewed digest and current tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ needs.verify.outputs.sha }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" --jq .object.sha)" = "$SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" --jq '.assets[] | select(.name | endswith(".tgz")) | .digest')" = "sha256:$DIGEST"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+      - name: Publish only the verified archive via OIDC
+        env:
+          VERSION: ${{ inputs.version }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/verified"
+          FILE="brinkhagen-agentfast-$VERSION.tgz"
+          echo "$DIGEST  $FILE" | sha256sum --check
+          npm publish "./$FILE" --access public --ignore-scripts --provenance --registry=https://registry.npmjs.org
+          SRI="sha512-$(openssl dgst -sha512 -binary "$FILE" | openssl base64 -A)"
+          test "$(npm view "@brinkhagen/agentfast@$VERSION" dist.integrity --registry=https://registry.npmjs.org)" = "$SRI"
