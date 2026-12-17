@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
-const SOURCE_EXTENSIONS = ['', '.ts', '.tsx', '.js', '.jsx', '.mts', '.cts', '.mjs', '.cjs', '.json'];
+import { targets } from './resolution.js';
 const ALIAS_LIKE = /^(?:@\/|~\/|src\/|#)/;
 const MAX_CONFIG_BYTES = 256 * 1024;
 
@@ -57,13 +57,6 @@ function matchKey(key, spec) {
   return spec.slice(prefix.length, spec.length - suffix.length);
 }
 
-function candidates(path) {
-  const options = [];
-  for (const ext of SOURCE_EXTENSIONS) options.push(path + ext);
-  for (const ext of SOURCE_EXTENSIONS.slice(1)) options.push(posix.join(path, 'index' + ext));
-  return options;
-}
-
 // Root tsconfig/jsconfig only. Complex inheritance and workspace resolution are deliberately conservative.
 export function loadAliases(root) {
   const configFile = ['tsconfig.json', 'jsconfig.json'].find(name => existsSync(join(root, name)));
@@ -103,18 +96,17 @@ export function loadAliases(root) {
     resolve(spec, lookup) {
       const matches = rules.map(rule => ({ rule, part: matchKey(rule.key, spec) })).filter(r => r.part !== null)
         .sort((a,b) => Number(!a.rule.key.includes('*')) - Number(!b.rule.key.includes('*')) || a.rule.specificity - b.rule.specificity).reverse();
-      if (!matches.length) return ALIAS_LIKE.test(spec) ? { kind: 'unknown', reason: 'unresolved alias import: ' + spec } : { kind: 'external' };
+      if (!matches.length) return ALIAS_LIKE.test(spec) || (baseUrl && targets(posix.join(baseUrl, spec), lookup).length) ? { kind: 'unknown', reason: 'unresolved alias import: ' + spec } : { kind: 'external' };
       const mostSpecific = matches.filter(m => m.rule.specificity === matches[0].rule.specificity && m.rule.key.includes('*') === matches[0].rule.key.includes('*'));
       if (mostSpecific.length !== 1) return { kind: 'unknown', reason: 'ambiguous alias mapping: ' + spec };
       const {rule, part} = mostSpecific[0];
       const resolved = new Set();
       for (const value of rule.values) {
-        const mapped = value.replace('*', part);
+        const mapped = value.replace('*', () => part);
+        if (posix.isAbsolute(mapped) || /^[a-z]:/i.test(mapped)) return { kind: 'unknown', reason: 'absolute alias target' };
         const path = posix.normalize(posix.join(baseUrl, mapped));
         if (!insideRepo(path)) return { kind: 'unknown', reason: 'alias escapes repository: ' + spec };
-        for (const candidate of candidates(path)) {
-          if (lookup.has(candidate)) { resolved.add(candidate); break; }
-        }
+        for (const candidate of targets(path, lookup)) resolved.add(candidate);
       }
       if (resolved.size === 1) return { kind: 'resolved', path: [...resolved][0] };
       return { kind: 'unknown', reason: resolved.size ? 'ambiguous alias target: ' + spec : 'unresolved alias import: ' + spec };

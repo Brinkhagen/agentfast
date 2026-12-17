@@ -39,10 +39,17 @@ export function parseNameStatusZ(data) {
 
 export function listChanges(root, base = 'HEAD') {
   if (!base || base.startsWith('-')) throw new GitError('Invalid --base reference. Expected a branch, tag or commit.');
-  const tracked = parseNameStatusZ(git(['diff','--name-status','-z','--find-renames',base,'--'],root));
+  const diff = args => parseNameStatusZ(git(['diff','--name-status','-z','--find-renames',...args,'--'],root));
+  // A net diff can hide a staged change canceled by a later edit.
+  const index = diff(['--cached',base]);
+  const working = diff([]);
   const untracked = git(['ls-files','--others','--exclude-standard','-z'],root)
     .split('\0').filter(Boolean).map(path => ({ status:'untracked',path:path.replaceAll('\\','/') }));
   const byPath = new Map();
-  for (const change of [...tracked,...untracked]) byPath.set(change.path,change);
+  for (const change of [...index, ...working, ...untracked]) {
+    const prior = byPath.get(change.path);
+    if (prior) prior.partial = true;
+    else byPath.set(change.path, change);
+  }
   return [...byPath.values()].sort((a,b)=>a.path.localeCompare(b.path));
 }

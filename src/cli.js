@@ -109,7 +109,9 @@ export function main(argv = process.argv.slice(2)) {
     if (opts.command !== 'check') throw new Error(`Unknown command: ${opts.command}`);
     const root = repositoryRoot(resolve(opts.root));
     const changes = listChanges(root, opts.base);
-    const plan = selectPlan(root, opts.base, changes);
+    const plan = selectPlan(root, opts.base, changes, {
+      tracked: () => git(['ls-files', '--cached', '-z'], root).split('\0').filter(Boolean)
+    });
     if (opts.symbolImpact) plan.symbolImpact = analyzeSymbolChanges(root, opts.base, changes);
     const outputFormat = opts.json ? 'json' : opts.format;
     const output = outputFormat === 'json' ? JSON.stringify(plan, null, 2) + '\n' :
